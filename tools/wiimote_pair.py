@@ -264,6 +264,26 @@ def authenticate(radio, d, pin_addr):
     return "falhou ao autenticar (erro %d)%s" % (err, hint)
 
 
+def authenticate_legacy(radio, d, pin_addr, timeout=15.0):
+    """BluetoothAuthenticateDevice (API antiga) com o PIN em bytes, numa thread
+    com limite de tempo: em alguns sistemas ela fica esperando uma janela."""
+    import threading
+    pin = pin_from(pin_addr)
+    result = []
+
+    def run():
+        result.append(bt.BluetoothAuthenticateDevice(None, radio, ctypes.byref(d), pin, 6))
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(timeout)
+    if not result:
+        return "a API antiga nao respondeu em %d s" % timeout
+    if result[0] in (0, 183):
+        return None
+    return "a API antiga falhou (erro %d)" % result[0]
+
+
 def enable_hid(radio, d):
     err = bt.BluetoothSetServiceState(radio, ctypes.byref(d), ctypes.byref(HID_SERVICE), BLUETOOTH_SERVICE_ENABLE)
     return None if err in (0, 183) else "nao liguei o servico HID (erro %d)" % err
@@ -475,22 +495,36 @@ def main():
     print("Pareando %s..." % describe(d))
 
     # SYNC: o PIN e o endereco do PC (pareamento permanente). 1+2: o do controle.
-    err = authenticate(radio, d, d.Address if temp else info.address)
+    pin_addr = d.Address if temp else info.address
+    err = authenticate_legacy(radio, d, pin_addr)
+    if err:
+        print("  " + err + "; tentando a API nova...")
+        err = authenticate(radio, d, pin_addr)
     if err:
         print("  " + err)
         print("  Tentando conectar sem autenticar (como o Dolphin faz)...")
+    else:
+        print("  autenticado")
     err2 = enable_hid(radio, d)
     if err2:
         sys.exit("Nao deu: %s. Rode de novo e aperte o botao logo depois do Enter." % err2)
 
-    print("\nConectado! Em alguns segundos o Windows instala o controle HID.")
+    print()
+    print("Esperando o Windows instalar o controle HID...")
+    end = time.time() + 20
+    while time.time() < end and not hid_wiimotes():
+        time.sleep(1.0)
+    if not hid_wiimotes():
+        sys.exit("O controle nao apareceu como HID. Rode de novo (de preferencia com --temp, segurando 1+2).")
+    hid_test(8)
+    print()
     if err:
-        print("Sem pareamento gravado: se desconectar, rode a ferramenta de novo.")
+        print("Conectado, mas sem pareamento gravado: ao desligar, rode a ferramenta de novo.")
     elif temp:
         print("Pareamento temporario: repita com 1+2 na proxima vez.")
     else:
-        print("Da proxima vez, basta apertar um botao do Wii Remote para ele reconectar.")
-    print("Abra o jogo: com o Wii Remote conectado, o jogador 1 vira um Boomerang (uma luz acesa).")
+        print("Pareado. Para reconectar depois: aperte um botao do Wii Remote e confira com --test.")
+    print("Deixe o controle ligado e abra o jogo: o jogador 1 vira um Boomerang (luz 1 acesa).")
 
 
 if __name__ == "__main__":
