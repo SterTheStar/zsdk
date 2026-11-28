@@ -3,6 +3,7 @@
  * @brief Windows/PC backend implementation sharing the exact same ZSDK public headers.
  */
 
+#include "windows_wiimote.hpp"
 #include "zsdk/zsdk.hpp"
 
 #if ZSDK_PLATFORM_WINDOWS
@@ -379,6 +380,15 @@ public:
     static void SetButton(GamepadState& pad, GamepadButton btn, bool down) {
         pad.SetButtonState(btn, down);
     }
+    static void SetKind(GamepadState& pad, ControllerKind kind) {
+        pad.m_kind = kind;
+    }
+    static void SetMotion(GamepadState& pad, bool supported, float x, float y, float z) {
+        pad.m_motion.supported = supported;
+        pad.m_motion.acceleration = Vec3{x, y, z};
+        pad.m_motion.angularVelocity = Vec3{0.0f, 0.0f, 0.0f};
+        pad.m_motion.rotation = Vec3{0.0f, 0.0f, 0.0f};
+    }
     static void SetConnected(GamepadState& pad, bool connected) {
         pad.m_connected = connected;
     }
@@ -462,10 +472,13 @@ Result InputManager::Initialize(void* platformContext) {
     m_impl = &s_inputImpl;
     EnsureXInputLoaded();
     m_gamepads[0].m_connected = true;
+    /* A paired Wii Remote stands in for the Boomerang (see windows_wiimote.cpp). */
+    wiimote::Start();
     return Result::Ok;
 }
 
 void InputManager::Shutdown() {
+    wiimote::Stop();
     for (uint8_t i = 0u; i < ZSDK_MAX_GAMEPADS; ++i) {
         m_gamepads[i].m_connected = false;
     }
@@ -536,6 +549,27 @@ void InputManager::Update(uint32_t deltaTimeMs) {
                                         xs.Gamepad.sThumbLX, xs.Gamepad.sThumbLY,
                                         xs.Gamepad.sThumbRX, xs.Gamepad.sThumbRY);
         }
+    }
+
+    /* Wii Remote = Boomerang on player 1: its buttons add to the keyboard/XInput ones, and the
+       acceleration goes to the Boomerang's frame (its length is X; the Wii Remote's is Y). */
+    wiimote::State wm;
+    if (wiimote::Get(wm)) {
+        const uint16_t wb = wm.buttons;
+        p1Buttons[static_cast<size_t>(GamepadButton::DPadUp)]    |= (wb & wiimote::kUp) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::DPadDown)]  |= (wb & wiimote::kDown) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::DPadLeft)]  |= (wb & wiimote::kLeft) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::DPadRight)] |= (wb & wiimote::kRight) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::Action1)]   |= (wb & (wiimote::kA | wiimote::kOne)) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::Action2)]   |= (wb & (wiimote::kB | wiimote::kTwo)) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::Start)]     |= (wb & wiimote::kPlus) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::Back)]      |= (wb & wiimote::kMinus) != 0;
+        p1Buttons[static_cast<size_t>(GamepadButton::Home)]      |= (wb & wiimote::kHome) != 0;
+        ZeeboInputBridge::SetKind(m_gamepads[0], ControllerKind::Boomerang);
+        ZeeboInputBridge::SetMotion(m_gamepads[0], wm.hasAccel, wm.accel[1], wm.accel[0], wm.accel[2]);
+    } else {
+        ZeeboInputBridge::SetKind(m_gamepads[0], ControllerKind::Standard);
+        ZeeboInputBridge::SetMotion(m_gamepads[0], false, 0.0f, 0.0f, 0.0f);
     }
 
     for (size_t k = 0; k < static_cast<size_t>(GamepadButton::Count); ++k) {

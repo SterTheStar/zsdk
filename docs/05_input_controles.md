@@ -45,7 +45,8 @@ O jogo nunca vê botão de hardware. `GamepadButton` tem 17 valores mais `Count`
 
 | Perfil | Critério | Consequência |
 | :--- | :--- | :--- |
-| `Zeebo` | VID `0x1EAA` (Dragon), `0x1A5C` (Z-Pad), `0x15A2` (Boomerang), VID `0` ou dispositivo Bluetooth | IDs nativos de `AEEHIDButtons.h`, com UID como reserva |
+| `Boomerang` | VID:PID `15A2:0003` ou `1A5C:7033` ("Zeebo Accelerometer Controller" no `hid_devices.cfg`) | Relatório bruto do receptor, decodificado em `PollBoomerang` (ver abaixo) |
+| `Zeebo` | VID `0x1EAA` (Dragon), `0x1A5C` (Z-Pad), `0x15A2` com outro PID, VID `0` ou dispositivo Bluetooth | IDs nativos de `AEEHIDButtons.h`, com UID como reserva |
 | `PlayStation` | VID `0x054C` | Mapa por índice de botão do DualShock/DualSense |
 | `GenericHid` | Qualquer outro | UID primeiro, depois o mesmo índice numérico do mapa PlayStation |
 
@@ -71,6 +72,25 @@ Quando `info.nButtonMax - info.nButtonMin >= 3`, o evento não é botão e sim h
 No Windows o mapa é por bitmask do XInput: `A` em `Action1`, `X` em `Action2`, `Y` em `Action3`, `B` em `Action4`, `LB` e `RB` nos ombros, `LT` e `RT` nos gatilhos, `Start` e `Back` no centro, `L3` e `R3` nos cliques. Os gatilhos contam como pressionados acima de 30 de 255, e `Home` é sempre `false` nesse caminho. O teclado soma no jogador 1: setas no direcional, `Z`, `X`, `C` e `V` nos quatro botões de ação, `Enter` em `Start`, `Backspace` em `Back` e `Esc` em `Home`. Não existe tecla mapeada para ombro ou gatilho.
 
 No caminho de teclas do BREW, `MapAvkToLogical` converte `AVK_UP`, `AVK_DOWN`, `AVK_LEFT` e `AVK_RIGHT` no direcional, `AVK_SELECT` em `Start`, `AVK_CLR` em `Home`, `AVK_SOFT1` e `AVK_SOFT2` em `Action1` e `Action2`, e, quando o SDK define `AVK_GP_1`, a série `AVK_GP_1` a `AVK_GP_4` nos quatro botões, `AVK_GP_5` e `AVK_GP_6` nos ombros, `AVK_GP_SL` e `AVK_GP_SR` nos gatilhos.
+
+O perfil também diz ao jogo que tipo de controle está em cada slot. `GamepadState::GetKind()` (em C, `zsdk_input_controller_kind`) devolve um `ControllerKind`: `None` (0) sem nada conectado, `Standard` (1) para Z-Pad, Dragon, teclado ou XInput, `Boomerang` (2), `PlayStation` (3) e `Generic` (4). É por ele que um jogo troca para controles de movimento quando o jogador pega um Boomerang.
+
+### Boomerang e o Wii Remote como Boomerang
+
+O Boomerang é o controle de movimento do Zeebo: direcional, botões 1 e 2, HOME e acelerômetro, sem fio, com um receptor USB. O receptor é **um** dispositivo HID para dois controles, e o `AEEHIDPositionInfo` dele não traz eixos, e sim o relatório bruto. O formato foi lido no código do Zeebo Sports Queimada e conferido no Crash Nitro Kart (ver as notas do emulador zeebx), e `PollBoomerang` o decodifica assim:
+
+| Campo | Conteúdo |
+| :--- | :--- |
+| `nX`, `nY`, `nZ` | Acelerômetro, um byte por eixo, centro `0x80`, cerca de 60 unidades por g, girado 20° no plano X/Y |
+| `nRx` | Botões em lógica invertida: bit 0 botão 1, bit 1 botão 2, bit 2 HOME, bits 3 a 6 esquerda, baixo, direita e cima |
+| `nRy` | Bit 0 diz de qual dos dois controles é o pacote; o resto é o tipo, e 0 significa desconectado |
+| `nVY` | Contador de pacotes de 8 bits |
+
+Os pacotes alternam entre os dois controles, então cada leitura atualiza um deles. O segundo Boomerang do mesmo receptor vai para o slot seguinte ao do receptor. O receptor ocupa o primeiro slot livre na enumeração, que no console costuma não ser o 0, porque o Z-Pad chega antes: um jogo que aceita Boomerang deve procurar `ControllerKind::Boomerang` em todos os slots, e não só no jogador 1.
+
+O jogo recebe a aceleração **em g**, no referencial do Boomerang: X ao longo do comprimento, Z saindo da face, cerca de `[0, 0, 1]` com o controle parado de face para cima. Os botões viram `Action1` (botão 1), `Action2` (botão 2), `Home` e o direcional. O Boomerang não tem giroscópio, então `angularVelocity` e `rotation` ficam zerados: a inclinação sai da gravidade, e o movimento brusco sai de |a| longe de 1 g.
+
+No Windows, um Wii Remote pareado no Bluetooth (`057E:0306` ou `057E:0330`) faz o jogador 1 virar `ControllerKind::Boomerang`, para desenvolver sem o console. A leitura, em `src/platform/windows/windows_wiimote.cpp`, é por HID no modo de relatório `0x31` (botões e acelerômetro), usa a calibração gravada no controle e leva os eixos ao referencial do Boomerang (`[y, x, z]`). A e 1 viram `Action1`, B e 2 viram `Action2`, + vira `Start`, − vira `Back`, HOME vira `Home`, e o direcional passa direto. A biblioteca precisa de `hid` e `setupapi`, que já estão no CMake. Para parear o controle no Windows 10/11, use `tools/wiimote_pair.py`.
 
 ### Deadzone radial e normalização dos sticks
 
@@ -320,7 +340,8 @@ void UpdatePlayerC(const zsdk_input_t* input) {
 | `GetHoldDurationMs` | `uint32_t GetHoldDurationMs(GamepadButton button) const` | Soma `deltaTimeMs` desde o toque |
 | `GetLeftStick` | `Vec2 GetLeftStick() const` | Normalizado com deadzone |
 | `GetRightStick` | `Vec2 GetRightStick() const` | Normalizado com deadzone |
-| `GetMotion` | `const MotionState& GetMotion() const` | Valores brutos de `IHIDDevice_GetPositionState` |
+| `GetKind` | `ControllerKind GetKind() const` | `None` quando o slot está desconectado |
+| `GetMotion` | `const MotionState& GetMotion() const` | Valores brutos de `IHIDDevice_GetPositionState`; no Boomerang, aceleração em g |
 | `SetAnalogConfig` | `void SetAnalogConfig(const AnalogConfig& config)` | Vale a partir do próximo `SetRawSticks` |
 
 `InputManager`:
@@ -359,6 +380,7 @@ ABI C em `zsdk/c/zsdk_c_input.h`:
 | `zsdk_input_update` | `void zsdk_input_update(zsdk_input_t* input, uint32_t delta_ms)` | Um passo por frame |
 | `zsdk_input_is_down` | `int zsdk_input_is_down(const zsdk_input_t* input, uint8_t player, zsdk_button_t btn)` | Espelho de `IsDown` |
 | `zsdk_input_left_stick` | `void zsdk_input_left_stick(const zsdk_input_t* input, uint8_t player, float* out_x, float* out_y)` | Escreve nos ponteiros, aceita nulo |
+| `zsdk_input_controller_kind` | `uint8_t zsdk_input_controller_kind(const zsdk_input_t* input, uint8_t player)` | Valor de `ControllerKind` |
 | `zsdk_input_motion` | `int zsdk_input_motion(const zsdk_input_t* input, uint8_t player, float* out_ax, float* out_ay, float* out_az, float* out_gx, float* out_gy, float* out_gz)` | Devolve `1` se `supported` |
 | `zsdk_input_is_combo_triggered` | `int zsdk_input_is_combo_triggered(const zsdk_input_t* input, uint8_t player, uint32_t combo_mask)` | Máscara montada como `1u << ZSDK_BTN_*` |
 | `zsdk_input_set_rumble` | `zsdk_result_t zsdk_input_set_rumble(zsdk_input_t* input, uint8_t player, uint16_t left_motor, uint16_t right_motor)` | Mesmos motores |
@@ -371,7 +393,7 @@ ABI C em `zsdk/c/zsdk_c_input.h`:
 
 No Zeebo, qualquer tecla `AVK` mapeada marca o jogador 1 como conectado, porque o caminho de teclado existe justamente para quando o `IHID` não está disponível. Isso significa que `OnGamepadConnected(0)` pode disparar num ambiente sem controle plugado, e que o jogo não deve tratar "conectado" como "existe controle físico". No Windows o efeito é parecido e permanente: o jogador 1 é sempre marcado conectado, com ou sem controle, porque o teclado alimenta o slot.
 
-`MotionState::supported` é verdadeiro sempre que `IHIDDevice_GetPositionState` devolveu sucesso no frame, não quando existe acelerômetro. Num Z-Pad, que também devolve posição para os sticks, o flag pode estar ligado com aceleração zerada. `acceleration`, `angularVelocity` e `rotation` são os inteiros de `AEEHIDPositionInfo` convertidos para `float`, sem unidade normalizada: trate como valor bruto do dispositivo, não como g nem graus por segundo.
+`MotionState::supported` é verdadeiro sempre que `IHIDDevice_GetPositionState` devolveu sucesso no frame, não quando existe acelerômetro. Num Z-Pad, que também devolve posição para os sticks, o flag pode estar ligado com aceleração zerada. `acceleration`, `angularVelocity` e `rotation` são os inteiros de `AEEHIDPositionInfo` convertidos para `float`, sem unidade normalizada: trate como valor bruto do dispositivo, não como g nem graus por segundo. A exceção é o Boomerang (e o Wii Remote no Windows), que entrega a aceleração em g; o formato do relatório dele veio dos jogos originais e ainda não foi conferido num console real.
 
 `SetRumble` não tem estado nem timeout. O valor fica no dispositivo até outra chamada, então um efeito que esquece de zerar deixa o controle vibrando depois de sair da tela. O retorno pode ser `Result::DeviceDisconnected` (slot vazio), `Result::NotSupported` (o dispositivo recusou o pedido, ou não há XInput carregado no Windows) ou `Result::InvalidArg` (índice fora da faixa). No Windows a função carrega `xinput1_4.dll`, `xinput9_1_0.dll` e `xinput1_3.dll` nesta ordem, por `LoadLibraryA`, sem link estático.
 

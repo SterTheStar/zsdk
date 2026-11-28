@@ -57,13 +57,30 @@ struct AnalogConfig {
 };
 
 /**
+ * @brief Kind of controller connected to a player slot.
+ *
+ * Lets a game switch to motion controls when the player holds a Boomerang.
+ */
+enum class ControllerKind : uint8_t {
+    None        = 0,  /**< Nothing connected. */
+    Standard    = 1,  /**< Z-Pad / Dragon (Zeebo), keyboard or XInput pad (Windows). */
+    Boomerang   = 2,  /**< Zeebo Boomerang motion controller (on Windows: a Wii Remote). */
+    PlayStation = 3,  /**< DualShock / DualSense over HID. */
+    Generic     = 4   /**< Any other HID gamepad. */
+};
+
+/**
  * @brief Motion sensor state from IHIDDevice (AEEHIDPositionInfo).
  *
  * Available on motion-capable controllers (e.g., Zeebo Boomerang).
+ *
+ * For ControllerKind::Boomerang the acceleration is in **g**, in the Boomerang's frame
+ * (X along the controller's length, Z out of its face; at rest face up it reads about
+ * [0, 0, 1]). The Boomerang has no gyro: angularVelocity and rotation stay zero.
  */
 struct MotionState {
     bool supported;
-    Vec3 acceleration;      /**< Linear acceleration (from nAX, nAY, nAZ). */
+    Vec3 acceleration;      /**< Linear acceleration (Boomerang: g; others: raw nAX, nAY, nAZ). */
     Vec3 angularVelocity;   /**< Angular velocity / gyro (from nVRx, nVRy, nVRz). */
     Vec3 rotation;          /**< Orientation/rotation (from nRx, nRy, nRz). */
 };

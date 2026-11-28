@@ -63,6 +63,9 @@ public:
     /** @brief Motion / accelerometer state (Zeebo Boomerang). */
     ZSDK_FORCE_INLINE const MotionState& GetMotion() const { return m_motion; }
 
+    /** @brief Which kind of controller is in this slot (e.g. Boomerang = motion controls). */
+    ZSDK_FORCE_INLINE ControllerKind GetKind() const { return m_connected ? m_kind : ControllerKind::None; }
+
     /** @brief Configures radial deadzone for analog sticks. */
     void SetAnalogConfig(const AnalogConfig& config);
 
@@ -82,6 +85,7 @@ private:
     Vec2         m_rightStick;
     AnalogConfig m_analogConfig;
     MotionState  m_motion;
+    ControllerKind m_kind;
 };
 
 /**

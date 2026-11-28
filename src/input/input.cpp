@@ -44,7 +44,8 @@ GamepadState::GamepadState()
     , m_leftStick{0.0f, 0.0f}
     , m_rightStick{0.0f, 0.0f}
     , m_analogConfig{0.15f, 0.95f}
-    , m_motion{false, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}} {
+    , m_motion{false, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}
+    , m_kind(ControllerKind::Standard) {
     for (size_t i = 0; i < static_cast<size_t>(GamepadButton::Count); ++i) {
         m_holdDurationMs[i] = 0u;
     }

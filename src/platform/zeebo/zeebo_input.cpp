@@ -29,7 +29,8 @@ namespace input {
 namespace {
 
 enum class ControllerProfile : uint8_t {
-    Zeebo = 0,   /**< Native Zeebo Z-Pad / Boomerang / Emulator */
+    Zeebo = 0,   /**< Native Zeebo Z-Pad / Dragon / Emulator */
+    Boomerang,   /**< Zeebo Boomerang receiver (raw report in AEEHIDPositionInfo, see PollBoomerang) */
     PlayStation, /**< Sony DualShock 3/4 / DualSense via USB HID (VID 0x054C) */
     GenericHid   /**< Generic USB HID / DirectInput / 8BitDo D-Input */
 };
@@ -73,6 +74,11 @@ bool IsTriggerPressed(int val, int minVal, int maxVal) {
 }
 
 ControllerProfile DetectControllerProfile(const AEEHIDDeviceInfo& info) {
+    /* Boomerang receiver ("Zeebo Accelerometer Controller" in hid_devices.cfg). */
+    if ((info.wVendorID == 0x15A2u && info.wProductID == 0x0003u) ||
+        (info.wVendorID == 0x1A5Cu && info.wProductID == 0x7033u)) {
+        return ControllerProfile::Boomerang;
+    }
     if (info.wVendorID == 0x054Cu) {
         return ControllerProfile::PlayStation;
     }
@@ -206,8 +212,75 @@ struct InputManager::Impl {
 /**
  * @brief Internal friend bridge for accessing GamepadState private members.
  */
+ControllerKind KindOfProfile(ControllerProfile p) {
+    switch (p) {
+        case ControllerProfile::Boomerang:   return ControllerKind::Boomerang;
+        case ControllerProfile::PlayStation: return ControllerKind::PlayStation;
+        case ControllerProfile::GenericHid:  return ControllerKind::Generic;
+        default:                             return ControllerKind::Standard;
+    }
+}
+
 class ZeeboInputBridge {
 public:
+    /**
+     * Boomerang: the receiver is one HID device for two controllers, and the position state
+     * carries its raw report instead of axes (layout read from Zeebo Sports Queimada and Crash
+     * Nitro Kart; see the zeebx emulator's notes on the Boomerang):
+     *   nX, nY, nZ  accelerometer, one byte per axis, centre 0x80, ~60 units per g, rotated 20 deg
+     *   nRx         buttons, inverted logic: bit0 button 1, bit1 button 2, bit2 HOME,
+     *               bit3 left, bit4 down, bit5 right, bit6 up
+     *   nRy         bit0 = which of the two players this packet is from; the rest is the type
+     *               (0 = disconnected)
+     *   nVY         8-bit packet counter
+     * Packets alternate between the two players, so each read updates one of them.
+     *
+     * The original games send a command through Rumble at startup and wait for the counter to
+     * move before trusting the receiver; whether real hardware needs it is still unverified.
+     */
+    static void PollBoomerang(IHIDDevice* dev, GamepadState* pads, uint8_t first) {
+        AEEHIDButtonInfo btnInfo;
+        uint32 timestamp = 0;
+        boolean dropped = FALSE;
+        while (IHIDDevice_GetNextButtonEvent(dev, &btnInfo, &timestamp, &dropped) == AEE_SUCCESS) {}
+
+        AEEHIDPositionInfo p;
+        MEMSET(&p, 0, sizeof(p));
+        if (IHIDDevice_GetPositionState(dev, &p) != AEE_SUCCESS) {
+            return;
+        }
+        const uint8_t player = static_cast<uint8_t>(p.nRy & 1);
+        const uint8_t idx = static_cast<uint8_t>(first + player);
+        if (idx >= ZSDK_MAX_GAMEPADS) {
+            return;
+        }
+        GamepadState& pad = pads[idx];
+        pad.m_kind = ControllerKind::Boomerang;
+        pad.m_connected = (p.nRy >> 1) != 0;
+        if (!pad.m_connected) {
+            pad.m_motion.supported = false;
+            return;
+        }
+        const int b = ~p.nRx;
+        pad.SetButtonState(GamepadButton::Action1,   (b & 0x01) != 0);
+        pad.SetButtonState(GamepadButton::Action2,   (b & 0x02) != 0);
+        pad.SetButtonState(GamepadButton::Home,      (b & 0x04) != 0);
+        pad.SetButtonState(GamepadButton::DPadLeft,  (b & 0x08) != 0);
+        pad.SetButtonState(GamepadButton::DPadDown,  (b & 0x10) != 0);
+        pad.SetButtonState(GamepadButton::DPadRight, (b & 0x20) != 0);
+        pad.SetButtonState(GamepadButton::DPadUp,    (b & 0x40) != 0);
+
+        /* Bytes -> g, undoing the sensor's 20 degree turn in the X/Y plane. */
+        const float kScale = 1.0f / 60.0f;
+        const float rx = static_cast<float>((p.nX & 0xFF) - 0x80) * kScale;
+        const float ry = static_cast<float>((p.nY & 0xFF) - 0x80) * kScale;
+        const float rz = static_cast<float>((p.nZ & 0xFF) - 0x80) * kScale;
+        pad.m_motion.supported = true;
+        pad.m_motion.acceleration = Vec3{0.94f * rx + 0.342f * ry, -0.342f * rx + 0.94f * ry, rz};
+        pad.m_motion.angularVelocity = Vec3{0.0f, 0.0f, 0.0f};
+        pad.m_motion.rotation = Vec3{0.0f, 0.0f, 0.0f};
+    }
+
     static void ApplyHatSwitchDpad(GamepadState& pad, int state, int minVal, int maxVal) {
         const int range = maxVal - minVal + 1;
         int dir = -1;
@@ -437,6 +510,11 @@ void InputManager::Update(uint32_t deltaTimeMs) {
         GamepadState& pad = m_gamepads[i];
         pad.m_connected = (slot.device != nullptr);
         if (!slot.device) {
+            continue;
+        }
+        pad.m_kind = KindOfProfile(slot.profile);
+        if (slot.profile == ControllerProfile::Boomerang) {
+            ZeeboInputBridge::PollBoomerang(slot.device, m_gamepads, i);
             continue;
         }
 

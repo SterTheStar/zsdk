@@ -56,7 +56,37 @@ impl InputManager {
         if sup != 0 { Some(([ax, ay, az], [gx, gy, gz])) } else { None }
     }
 
+    /// Tipo de controle do jogador (Boomerang = controles de movimento).
+    #[inline]
+    pub fn controller_kind(&self, player: u8) -> ControllerKind {
+        ControllerKind::from_raw(unsafe { zsdk_input_controller_kind(self.raw, player) })
+    }
+
     #[inline] pub fn as_raw(&self) -> *const zsdk_input_t { self.raw }
+}
+
+/// Tipo de controle (espelha `zsdk::input::ControllerKind`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum ControllerKind {
+    None,
+    /// Z-Pad / Dragon no Zeebo; teclado ou controle XInput no Windows.
+    Standard,
+    /// Boomerang (so acelerometro, em g). No Windows, um Wii Remote pareado.
+    Boomerang,
+    PlayStation,
+    Generic,
+}
+
+impl ControllerKind {
+    pub fn from_raw(v: u8) -> ControllerKind {
+        match v {
+            1 => ControllerKind::Standard,
+            2 => ControllerKind::Boomerang,
+            3 => ControllerKind::PlayStation,
+            4 => ControllerKind::Generic,
+            _ => ControllerKind::None,
+        }
+    }
 }
 
 impl Drop for InputManager {
