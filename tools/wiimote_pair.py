@@ -10,6 +10,7 @@ Windows (bthprops), passando esse PIN.
     python tools/wiimote_pair.py --list     # so lista os Wii Remotes conhecidos
     python tools/wiimote_pair.py --remove   # esquece os Wii Remotes pareados
     python tools/wiimote_pair.py --temp     # pareamento temporario (botoes 1+2)
+    python tools/wiimote_pair.py --test     # le o controle como o jogo (confere a conexao)
 
 Como funciona: a busca comeca logo depois do Enter (o controle so fica em modo
 de pareamento por uns 20 s) e, achando um Wii Remote novo, a autenticacao
@@ -282,12 +283,158 @@ def scan_for_new(radio, seconds):
     return []
 
 
+# ---------------------------------------------------------------------------
+# --test: le o Wii Remote como a ZSDK le (HID), para conferir a conexao.
+# ---------------------------------------------------------------------------
+
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+hid = ctypes.WinDLL("hid")
+setup = ctypes.WinDLL("setupapi")
+
+GENERIC_RW = 0x80000000 | 0x40000000
+SHARE_RW = 0x1 | 0x2
+OPEN_EXISTING = 3
+FILE_FLAG_OVERLAPPED = 0x40000000
+INVALID_HANDLE = ctypes.c_void_p(-1).value
+DIGCF_PRESENT_INTERFACE = 0x2 | 0x10
+
+
+class SP_DEVICE_INTERFACE_DATA(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("InterfaceClassGuid", GUID), ("Flags", wintypes.DWORD),
+                ("Reserved", ctypes.c_void_p)]
+
+
+class HIDD_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("Size", wintypes.ULONG), ("VendorID", wintypes.USHORT), ("ProductID", wintypes.USHORT),
+                ("VersionNumber", wintypes.USHORT)]
+
+
+class OVERLAPPED(ctypes.Structure):
+    _fields_ = [("Internal", ctypes.c_void_p), ("InternalHigh", ctypes.c_void_p), ("Offset", wintypes.DWORD),
+                ("OffsetHigh", wintypes.DWORD), ("hEvent", wintypes.HANDLE)]
+
+
+setup.SetupDiGetClassDevsW.restype = ctypes.c_void_p
+setup.SetupDiGetClassDevsW.argtypes = [ctypes.POINTER(GUID), ctypes.c_wchar_p, wintypes.HWND, wintypes.DWORD]
+setup.SetupDiEnumDeviceInterfaces.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(GUID), wintypes.DWORD,
+                                              ctypes.POINTER(SP_DEVICE_INTERFACE_DATA)]
+setup.SetupDiGetDeviceInterfaceDetailW.argtypes = [ctypes.c_void_p, ctypes.POINTER(SP_DEVICE_INTERFACE_DATA),
+                                                   ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+                                                   ctypes.c_void_p]
+setup.SetupDiDestroyDeviceInfoList.argtypes = [ctypes.c_void_p]
+k32.CreateFileW.restype = wintypes.HANDLE
+k32.CreateFileW.argtypes = [ctypes.c_wchar_p, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                            wintypes.DWORD, wintypes.HANDLE]
+k32.CreateEventW.restype = wintypes.HANDLE
+k32.ReadFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, ctypes.POINTER(OVERLAPPED)]
+k32.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, ctypes.POINTER(OVERLAPPED)]
+k32.GetOverlappedResult.argtypes = [wintypes.HANDLE, ctypes.POINTER(OVERLAPPED), ctypes.POINTER(wintypes.DWORD), wintypes.BOOL]
+k32.CancelIo.argtypes = [wintypes.HANDLE]
+hid.HidD_GetAttributes.argtypes = [wintypes.HANDLE, ctypes.POINTER(HIDD_ATTRIBUTES)]
+hid.HidD_GetProductString.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.ULONG]
+hid.HidD_SetOutputReport.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.ULONG]
+
+
+def hid_wiimotes():
+    """Caminhos HID dos Wii Remotes conectados agora (sem a Balance Board)."""
+    g = GUID()
+    hid.HidD_GetHidGuid(ctypes.byref(g))
+    info = setup.SetupDiGetClassDevsW(ctypes.byref(g), None, None, DIGCF_PRESENT_INTERFACE)
+    out = []
+    i = 0
+    while True:
+        ifd = SP_DEVICE_INTERFACE_DATA()
+        ifd.cbSize = ctypes.sizeof(ifd)
+        if not setup.SetupDiEnumDeviceInterfaces(info, None, ctypes.byref(g), i, ctypes.byref(ifd)):
+            break
+        i += 1
+        size = wintypes.DWORD()
+        setup.SetupDiGetDeviceInterfaceDetailW(info, ctypes.byref(ifd), None, 0, ctypes.byref(size), None)
+        buf = ctypes.create_string_buffer(size.value)
+        ctypes.cast(buf, ctypes.POINTER(wintypes.DWORD))[0] = 8 if ctypes.sizeof(ctypes.c_void_p) == 8 else 6
+        if not setup.SetupDiGetDeviceInterfaceDetailW(info, ctypes.byref(ifd), buf, size, None, None):
+            continue
+        path = ctypes.wstring_at(ctypes.addressof(buf) + 4)
+        h = k32.CreateFileW(path, GENERIC_RW, SHARE_RW, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None)
+        if h in (None, INVALID_HANDLE):
+            continue
+        a = HIDD_ATTRIBUTES()
+        a.Size = ctypes.sizeof(a)
+        if hid.HidD_GetAttributes(h, ctypes.byref(a)) and a.VendorID == 0x057E and a.ProductID in (0x0306, 0x0330):
+            name = ctypes.create_unicode_buffer(128)
+            hid.HidD_GetProductString(h, name, ctypes.sizeof(name))
+            if "WBC" not in name.value:
+                out.append((path, name.value))
+        k32.CloseHandle(h)
+    setup.SetupDiDestroyDeviceInfoList(info)
+    return out
+
+
+def hid_test(seconds=15):
+    found = hid_wiimotes()
+    if not found:
+        print("Nenhum Wii Remote conectado como HID agora.")
+        print("Aperte um botao do controle (ou SYNC) e rode --test de novo em seguida.")
+        return
+    path, name = found[0]
+    print("Abrindo %s (%s)" % (name or "Wii Remote", path))
+    h = k32.CreateFileW(path, GENERIC_RW, SHARE_RW, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None)
+    ev = k32.CreateEventW(None, True, False, None)
+
+    def send(data):
+        buf = (ctypes.c_ubyte * 22)(*data)
+        ov = OVERLAPPED()
+        ov.hEvent = ev
+        ok = k32.WriteFile(h, buf, 22, None, ctypes.byref(ov))
+        if not ok and ctypes.get_last_error() == 997:  # pendente
+            ok = k32.WaitForSingleObject(ev, 500) == 0
+        how = "WriteFile"
+        if not ok:
+            ok = hid.HidD_SetOutputReport(h, buf, 22)
+            how = "HidD_SetOutputReport"
+        print("  enviado %s por %s: %s" % (bytes(data[:3]).hex(), how, "ok" if ok else "FALHOU"))
+
+    send([0x11, 0x10])            # luz 1
+    send([0x12, 0x04, 0x31])      # botoes + acelerometro, continuo
+    print("Lendo por %d s (mexa o controle e aperte botoes)..." % seconds)
+    end = time.time() + seconds
+    last = 0
+    count = 0
+    while time.time() < end:
+        buf = (ctypes.c_ubyte * 22)()
+        ov = OVERLAPPED()
+        ov.hEvent = ev
+        k32.ReadFile(h, buf, 22, None, ctypes.byref(ov))
+        if k32.WaitForSingleObject(ev, 1000) != 0:
+            k32.CancelIo(h)
+            print("  (nada chegou em 1 s)")
+            continue
+        got = wintypes.DWORD()
+        if not k32.GetOverlappedResult(h, ctypes.byref(ov), ctypes.byref(got), False):
+            print("  leitura falhou: o controle desconectou?")
+            break
+        count += 1
+        r = bytes(buf)
+        if time.time() - last > 0.25:
+            last = time.time()
+            if r[0] == 0x31:
+                print("  rel 0x31  botoes %02x%02x  acel %3d %3d %3d" % (r[1], r[2], r[3], r[4], r[5]))
+            else:
+                print("  rel 0x%02x  %s" % (r[0], r[1:8].hex()))
+    k32.CloseHandle(h)
+    print("%d relatorios lidos." % count)
+
+
 def main():
     args = set(sys.argv[1:])
     radio, info = first_radio()
     if not radio or not info:
         sys.exit("Nenhum adaptador Bluetooth encontrado (ou ele esta desligado).")
     print("Adaptador: %s  %s" % (info.szName, fmt_addr(info.address)))
+
+    if "--test" in args:
+        hid_test()
+        return
 
     known = [d for d in devices(radio, False) if is_wiimote(d)]
     if "--list" in args or "--remove" in args:
