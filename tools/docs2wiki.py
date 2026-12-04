@@ -127,6 +127,7 @@ SIDEBAR_GROUPS = [
         "06_graficos_3d_e_2d",
         "07_filesystem_e_savegame",
         "08_audio_rede_seguranca",
+        "13_zeeboids",
     ]),
     ("Linguagens", ["09_scripting_lua", "Bindings"]),
     ("Arquitetura e referência", [

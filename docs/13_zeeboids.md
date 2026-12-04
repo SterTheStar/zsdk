@@ -1,0 +1,187 @@
+# 13 Zeeboids
+
+O Zeebo tem um avatar de sistema, o Zeeboid, criado no app Zeeboids e usado pelos jogos da Tectoy (Foot Camp, Zeebo Extreme...). O app grava os Zeeboids do console numa pasta compartilhada, `fs:/zeeboiddata/`, que qualquer jogo pode ler: um banco SQLite com a lista de Zeeboids e, para cada um, a cabeça já pronta (malha + textura do rosto composto). O módulo `zsdk::zeeboid` lê esses dados. Com ele, o jogo mostra o apelido do jogador e encaixa a cabeça do Zeeboid num corpo próprio, do mesmo jeito que os jogos originais fazem.
+
+A leitura de `fs:/zeeboiddata` foi testada num console real. A SDK não traz nenhum asset do Zeeboids: os dados lidos são os que o usuário criou no próprio console.
+
+## Visão rápida
+
+| Símbolo | O que faz |
+| :--- | :--- |
+| `ZeeboidDb` | Lê `zeeboid.db` e lista os Zeeboids do console (slot, `lid`, apelido, gênero, uniforme, pasta) |
+| `ZeeboidDb::BuildPath` | Monta `<base>/NN/<arquivo>` de um Zeeboid |
+| `ParseHeadM3g` | Lê `head00.m3g`/`head01.m3g`: posições + UV e índices de triângulos |
+| `DecodeFaceDds` | Lê `texture.dds` (RGB565 sem compressão) para pixels prontos para `TextureFormat::RGB565`, na ordem do arquivo |
+| `SqliteReader` | Leitor SQLite 3 mínimo, só leitura, sobre um buffer em memória (C++ apenas) |
+
+Nada do módulo aloca: o banco é lido inteiro com `FileSystem::ReadAllBytes`, analisado e liberado em `Load`, e os leitores de cabeça e rosto escrevem em arrays do chamador.
+
+## Pré-requisitos
+
+- Um `zsdk::fs::FileSystem` inicializado (o mesmo de [07 Filesystem e savegame](./07_filesystem_e_savegame.md)).
+- No Zeebo, nenhuma permissão extra além de `PL_FILE`: a pasta `fs:/zeeboiddata/` é de leitura pública.
+- No Windows, uma cópia da pasta em `zeeboiddata/` no diretório de trabalho (por exemplo, a do emulador). Sem ela, `Load` devolve `Result::NotFound`, o mesmo que um console sem Zeeboids.
+
+## Conceitos
+
+### A pasta compartilhada
+
+```text
+fs:/zeeboiddata/
+  zeeboid.db          banco SQLite: tabelas slots, zeeboids, zeeboid_body...
+  NN/                 uma pasta por Zeeboid
+    head00.m3g        cabeça + cabelo + nariz (LOD alto)
+    head01.m3g        a mesma cabeça, LOD baixo
+    texture.dds       rosto composto, RGB565 256x256
+    ...               outros arquivos do app (snap.dds, óculos, OBJ)
+```
+
+`NN` é o `lid` do Zeeboid com dois dígitos. Se a pasta do `lid` não tiver `head00.m3g`, `Load` tenta `slot + 1`, e `ZeeboidEntry::folder` guarda a pasta que valeu.
+
+### O que o banco informa
+
+| Campo | Origem | Uso |
+| :--- | :--- | :--- |
+| `slot` | `slots.slot` | ordem dos Zeeboids no app (a lista sai ordenada por slot) |
+| `lid` | `slots.lid` | id local, chave das outras tabelas |
+| `nickname` | `zeeboids.nickname` | apelido em UTF-8, cortado em 23 bytes sem partir caractere |
+| `female` | `zeeboids.gender == 0` | escolher o corpo |
+| `uniformId` | `zeeboid_body.uniform_id` | cor/uniforme escolhido no app |
+
+### A cabeça pronta
+
+O app exporta a cabeça já montada. O corpo, com as animações, é de cada jogo. `head00.m3g` usa a variante "Crazyball Engine" do M3G (JSR184): a seção de header tem tamanhos fora do padrão, o objeto Mesh tem um byte extra, e o objeto 27 traz índices de lista de triângulos no lugar do `TriangleStripArray`. `ParseHeadM3g` lê a primeira Mesh, aplica escala e bias de posição e de UV e junta os três submeshes (cabeça, cabelo e nariz) numa lista só. Os três usam a mesma textura, o `texture.dds`.
+
+Convenções da cabeça:
+
+- **Espaço da cabeça:** y de 0 (pescoço) até cerca de 0.9 (topo do cabelo), x entre ±0.42, frente para −Z. M3G e GL usam o mesmo sistema (destro, y para cima).
+- **Textura de baixo para cima:** a primeira linha do `texture.dds` é `v = 0`, como no GL. Envie os pixels como saem de `DecodeFaceDds` e use os UVs sem inverter nada.
+- **Sem normais e sem material:** o sombreamento já vem pintado na textura. Desenhe sem iluminação, com `GL_MODULATE` e cor branca.
+
+### O encaixe no corpo
+
+A cabeça é desenhada no espaço de um nó-âncora no pescoço do corpo. Os corpos do próprio app Zeeboids têm 1.0 de altura, pés em y = 0 e frente para −Z, e a âncora fica em `(0, 0.952, −0.012)` em repouso; cada keyframe da animação move e gira essa âncora. Um jogo com corpos próprios só precisa seguir o mesmo contrato:
+
+```text
+desenhar corpo[f]
+push; translate(âncora.pos[f]); rotate(âncora.quat[f]); desenhar cabeça; pop
+```
+
+## Uso passo a passo
+
+### Listar os Zeeboids
+
+```cpp
+#include "zsdk/zeeboid/zeeboid_db.hpp"
+
+zsdk::zeeboid::ZeeboidDb db;
+if (zsdk::Succeeded(db.Load(fs))) {
+    for (uint32_t i = 0; i < db.GetCount(); ++i) {
+        const zsdk::zeeboid::ZeeboidEntry* e = db.GetEntry(i);
+        ZSDK_LOG_INFO("ZEEBOID", "slot %u: %s", e->slot, e->nickname);
+    }
+}
+```
+
+### Carregar cabeça e rosto
+
+```cpp
+#include "zsdk/zeeboid/baked_head.hpp"
+
+static zsdk::zeeboid::HeadVertex verts[zsdk::zeeboid::kHeadMaxVertices];
+static uint16_t indices[zsdk::zeeboid::kHeadMaxIndices];
+static uint16_t face[256 * 256];
+
+char path[zsdk::zeeboid::kZeeboidPathLength];
+void* buf = nullptr;
+uint32_t size = 0, nv = 0, ni = 0, w = 0, h = 0;
+
+db.BuildPath(i, "head00.m3g", path, sizeof(path));
+if (zsdk::Succeeded(fs.ReadAllBytes(path, &buf, size))) {
+    zsdk::zeeboid::ParseHeadM3g(buf, size, verts, zsdk::zeeboid::kHeadMaxVertices,
+                                indices, zsdk::zeeboid::kHeadMaxIndices, nv, ni);
+    zsdk::fs::FileSystem::FreeBuffer(buf);
+}
+
+db.BuildPath(i, "texture.dds", path, sizeof(path));
+if (zsdk::Succeeded(fs.ReadAllBytes(path, &buf, size))) {
+    zsdk::zeeboid::DecodeFaceDds(buf, size, face, 256 * 256, w, h);
+    zsdk::fs::FileSystem::FreeBuffer(buf);
+    // texture.Create(w, h, zsdk::graphics::TextureFormat::RGB565, face, ...)
+}
+```
+
+Copie `verts` para o formato de vértice do seu renderer (`VertexP3C4U2` com cor branca, por exemplo) e desenhe `ni / 3` triângulos sem iluminação.
+
+### Rust
+
+```rust
+use zsdk::zeeboid::{self, ZeeboidDb, HeadVertex};
+
+let mut db = ZeeboidDb::new()?;
+if db.load(&mut fs).is_ok() {
+    for i in 0..db.count() {
+        let e = db.get(i).unwrap();
+        let mut buf = [0u8; zeeboid::PATH_LEN];
+        if let Some(path) = db.path(i, c"head00.m3g", &mut buf) {
+            let data = fs.read_all_bytes(path)?;
+            let (nv, ni) = zeeboid::parse_head(&data, &mut verts, &mut indices)?;
+        }
+    }
+}
+```
+
+### Lua
+
+```lua
+local db = zsdk.zeeboid.new_db()
+if db:load(fs) == 0 then
+  for i = 0, db:count() - 1 do
+    local e = db:get(i)
+    print(e.slot, e.nickname, e.female)
+    local positions, uvs, indices = zsdk.zeeboid.parse_head(fs:read_text(db:path(i, "head00.m3g")))
+  end
+end
+```
+
+## Referência da API
+
+### C++ (`zsdk/zeeboid/`)
+
+| Símbolo | Descrição |
+| :--- | :--- |
+| `ZeeboidDb::Load(fs)` | Tenta `fs:/zeeboiddata` e depois `zeeboiddata`; `NotFound` sem banco |
+| `ZeeboidDb::LoadFrom(fs, baseDir)` | O mesmo a partir de outra pasta |
+| `ZeeboidDb::Parse(data, size, baseDir)` | Só analisa um banco em memória (sem procurar pastas; `folder` = `lid`) |
+| `ZeeboidDb::GetCount`, `GetEntry`, `GetBaseDir`, `BuildPath` | Consulta |
+| `ParseHeadM3g(...)` | `NotSupported` para layout desconhecido, `OutOfMemory` se os arrays forem pequenos |
+| `DecodeFaceDds(...)` | Aceita DDS RGB 16 bits com máscaras 5:6:5, até 2048x2048 |
+| `SqliteReader::Open`, `FindTable`, `Scan`; `SqliteRecord::Get`, `GetInt`, `GetText`, `TextEquals` | Leitura genérica de tabelas |
+| `kMaxZeeboids` (8), `kNicknameLength` (24), `kZeeboidPathLength` (64), `kHeadMaxVertices` (1024), `kHeadMaxIndices` (4096) | Limites |
+
+### ABI C (`c/zsdk_c_zeeboid.h`)
+
+| Função | Equivale a |
+| :--- | :--- |
+| `zsdk_zeeboid_db_create`, `zsdk_zeeboid_db_destroy` | handle de `ZeeboidDb` |
+| `zsdk_zeeboid_db_load(db, fs)`, `zsdk_zeeboid_db_load_from(db, fs, base_dir)` | `Load`, `LoadFrom` |
+| `zsdk_zeeboid_db_count`, `zsdk_zeeboid_db_get(db, i, &entry)` | `GetCount`, `GetEntry` |
+| `zsdk_zeeboid_db_path(db, i, file, out, size)` | `BuildPath` |
+| `zsdk_zeeboid_parse_head(...)` | `ParseHeadM3g` |
+| `zsdk_zeeboid_decode_face(...)` | `DecodeFaceDds` |
+
+No Rust, o módulo é `zsdk::zeeboid` (`ZeeboidDb`, `Entry`, `parse_head`, `decode_face`). No Lua, é `zsdk.zeeboid` (`new_db`, `parse_head`, `decode_face`; o objeto tem `load`, `count`, `get` e `path`, com índice a partir de 0).
+
+## Limites e armadilhas
+
+- **Sempre tenha um avatar padrão.** O console pode não ter nenhum Zeeboid, e a pasta de um Zeeboid pode estar incompleta. Trate `NotFound` e qualquer falha de leitura como "use o padrão".
+- **Leia uma vez, fora do frame.** O banco tem poucos KB, mas `head00.m3g` e `texture.dds` somam ~140 KB por Zeeboid. Carregue no menu ou numa tela de loading.
+- **O rosto ocupa 128 KB em RGB565.** Para Zeeboids vistos de longe, reduza a textura (por exemplo, pela metade em cada eixo) antes de criar a textura, e use `head01.m3g`.
+- **Linhas grandes do SQLite são puladas.** O leitor não segue páginas de overflow. As tabelas que a SDK lê têm linhas pequenas, mas outras tabelas do banco podem ter.
+- **Não distribua os arquivos.** As cabeças, rostos e peças do Zeeboids são conteúdo da Tectoy e do usuário. Leia do console; não copie para dentro do `.mod`.
+
+## Veja também
+
+- [07 Filesystem e savegame](./07_filesystem_e_savegame.md): `FileSystem::ReadAllBytes` e os caminhos `fs:/`.
+- [06 Gráficos 3D e 2D](./06_graficos_3d_e_2d.md): `Texture::Create` com `TextureFormat::RGB565` e `MeshBuffer`.
+- [Bindings](../bindings/README.md): convenções da ABI C, Lua e Rust.

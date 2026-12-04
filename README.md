@@ -29,7 +29,7 @@ Quatro propriedades definem o desenho:
 * **Isolamento de plataforma.** Nenhum header em `include/zsdk/` expõe `IShell`, `IDisplay`, `IHID`, `EGLDisplay` ou `GLenum`. O jogo inclui `zsdk/zsdk.hpp` e mais nada.
 * **Determinismo.** Sem exceções (`-fno-exceptions`), sem RTTI (`-fno-rtti`), sem alocação dinâmica por frame em `InputManager`, `DebugOverlay` e `SaveGameManager`. Todo erro atravessa a API como `zsdk::Result`.
 * **Proteção do console.** A trava `ZSDK_NAND_WRITE_GUARD` recusa escrita, remoção e criação de diretório fora de `fs:/~/` e `fs:/card0/`, e o `.mif` sai com privilégios `0x07AF`.
-* **Uma API, quatro linguagens.** A ABI C99 é a base comum de C, Lua e Rust, com 302 funções verificadas por `tools/check_bindings.py`.
+* **Uma API, quatro linguagens.** A ABI C99 é a base comum de C, Lua e Rust, com 311 funções verificadas por `tools/check_bindings.py`.
 
 ## Quick start
 
@@ -78,6 +78,7 @@ A documentação segue o Diátaxis: tutorial para aprender, guias por módulo pa
 | **Arquitetura** | [10_arquitetura_e_portabilidade.md](./docs/10_arquitetura_e_portabilidade.md) | camadas, backends, orçamento de memória, limites |
 | **Referência da API** | [11_referencia_da_api.md](./docs/11_referencia_da_api.md) | mapa de headers, códigos de erro, macros, opções CMake |
 | **Solução de problemas** | [12_solucao_de_problemas.md](./docs/12_solucao_de_problemas.md) | sintoma, causa e correção por área |
+| **Zeeboids** | [13_zeeboids.md](./docs/13_zeeboids.md) | Zeeboids do console: banco, cabeça pronta e rosto |
 | **Bindings** | [bindings/README.md](./bindings/README.md) | ABI C99, bindings Lua e Rust, paridade verificada |
 
 ## Exemplos
