@@ -43,8 +43,12 @@ set(ZSDK_SOURCES
     src/c/zsdk_c_fs.cpp
     src/c/zsdk_c_net.cpp
     src/c/zsdk_c_security.cpp
+    src/c/zsdk_c_zeeboid.cpp
     src/fs/savegame.cpp
     src/fs/vfs.cpp
+    src/zeeboid/sqlite_reader.cpp
+    src/zeeboid/zeeboid_db.cpp
+    src/zeeboid/baked_head.cpp
     src/debug/file_log.cpp
 )
 

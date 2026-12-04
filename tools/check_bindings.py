@@ -34,6 +34,7 @@ SUBSYSTEM_MAP = {
     "fs":       ("fs",       "fs"),
     "net":      ("net",      "net"),
     "security": ("security", "security"),
+    "zeeboid":  ("zeeboid",  "zeeboid"),
 }
 
 # Host-side subsystems with nothing to expose through the C ABI / Lua / Rust bindings.
