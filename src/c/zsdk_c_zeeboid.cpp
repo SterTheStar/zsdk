@@ -16,7 +16,7 @@ struct zsdk_zeeboid_db_t {
 };
 
 static_assert(sizeof(zsdk_zeeboid_entry_t) == sizeof(zsdk::zeeboid::ZeeboidEntry), "ZeeboidEntry layout");
-static_assert(sizeof(zsdk_zeeboid_head_vertex_t) == sizeof(zsdk::zeeboid::HeadVertex), "HeadVertex layout");
+static_assert(sizeof(zsdk_zeeboid_vertex_t) == sizeof(zsdk::zeeboid::Vertex), "Vertex layout");
 static_assert(ZSDK_ZEEBOID_MAX == zsdk::zeeboid::kMaxZeeboids, "kMaxZeeboids");
 static_assert(ZSDK_ZEEBOID_NICKNAME_LEN == zsdk::zeeboid::kNicknameLength, "kNicknameLength");
 static_assert(ZSDK_ZEEBOID_PATH_LEN == zsdk::zeeboid::kZeeboidPathLength, "kZeeboidPathLength");
@@ -68,12 +68,12 @@ zsdk_result_t zsdk_zeeboid_db_path(const zsdk_zeeboid_db_t* db, uint32_t index, 
 }
 
 zsdk_result_t zsdk_zeeboid_parse_head(const void* data, uint32_t size,
-                                      zsdk_zeeboid_head_vertex_t* out_vertices, uint32_t max_vertices,
+                                      zsdk_zeeboid_vertex_t* out_vertices, uint32_t max_vertices,
                                       uint16_t* out_indices, uint32_t max_indices,
                                       uint32_t* out_vertex_count, uint32_t* out_index_count) {
     uint32_t nv = 0u, ni = 0u;
     zsdk::Result r = zsdk::zeeboid::ParseHeadM3g(
-        data, size, reinterpret_cast<zsdk::zeeboid::HeadVertex*>(out_vertices), max_vertices,
+        data, size, reinterpret_cast<zsdk::zeeboid::Vertex*>(out_vertices), max_vertices,
         out_indices, max_indices, nv, ni);
     if (out_vertex_count) *out_vertex_count = nv;
     if (out_index_count) *out_index_count = ni;

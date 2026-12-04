@@ -26,8 +26,8 @@
 namespace zsdk {
 namespace zeeboid {
 
-/** @brief Head vertex: model-space position and texture coordinates. */
-struct HeadVertex {
+/** @brief Zeeboid vertex: model-space position and texture coordinates. */
+struct Vertex {
     float x, y, z;
     float u, v;
 };
@@ -43,7 +43,7 @@ static constexpr uint32_t kHeadMaxIndices  = 4096u;
  * if the output arrays are too small.
  */
 Result ParseHeadM3g(const void* data, uint32_t size,
-                    HeadVertex* outVertices, uint32_t maxVertices,
+                    Vertex* outVertices, uint32_t maxVertices,
                     uint16_t* outIndices, uint32_t maxIndices,
                     uint32_t& outVertexCount, uint32_t& outIndexCount);
 

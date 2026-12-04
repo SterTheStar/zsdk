@@ -8,7 +8,7 @@ use crate::fs::FileSystem;
 use crate::{check, Error, Result};
 
 pub use zsdk_sys::{
-    zsdk_zeeboid_head_vertex_t as HeadVertex,
+    zsdk_zeeboid_vertex_t as Vertex,
     ZSDK_ZEEBOID_HEAD_MAX_IDX as HEAD_MAX_INDICES, ZSDK_ZEEBOID_HEAD_MAX_VERTS as HEAD_MAX_VERTICES,
     ZSDK_ZEEBOID_MAX as MAX_ZEEBOIDS, ZSDK_ZEEBOID_PATH_LEN as PATH_LEN,
 };
@@ -82,7 +82,7 @@ impl Drop for ZeeboidDb {
 
 /// Reads a baked head (`head00.m3g`/`head01.m3g`): returns (vertices, indices);
 /// the indices form one triangle list.
-pub fn parse_head(data: &[u8], vertices: &mut [HeadVertex], indices: &mut [u16]) -> Result<(usize, usize)> {
+pub fn parse_head(data: &[u8], vertices: &mut [Vertex], indices: &mut [u16]) -> Result<(usize, usize)> {
     let (mut nv, mut ni) = (0u32, 0u32);
     check(unsafe {
         zsdk_zeeboid_parse_head(

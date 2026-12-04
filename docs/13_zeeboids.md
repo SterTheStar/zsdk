@@ -88,7 +88,7 @@ if (zsdk::Succeeded(db.Load(fs))) {
 ```cpp
 #include "zsdk/zeeboid/baked_head.hpp"
 
-static zsdk::zeeboid::HeadVertex verts[zsdk::zeeboid::kHeadMaxVertices];
+static zsdk::zeeboid::Vertex verts[zsdk::zeeboid::kHeadMaxVertices];
 static uint16_t indices[zsdk::zeeboid::kHeadMaxIndices];
 static uint16_t face[256 * 256];
 
@@ -116,7 +116,7 @@ Copie `verts` para o formato de vértice do seu renderer (`VertexP3C4U2` com cor
 ### Rust
 
 ```rust
-use zsdk::zeeboid::{self, ZeeboidDb, HeadVertex};
+use zsdk::zeeboid::{self, ZeeboidDb, Vertex};
 
 let mut db = ZeeboidDb::new()?;
 if db.load(&mut fs).is_ok() {

@@ -73,7 +73,7 @@ int main(void) {
     /* Zeeboids: empty database and rejection of malformed buffers */
     {
         static const char junk[160] = "not an m3g nor a dds";
-        zsdk_zeeboid_head_vertex_t verts[4];
+        zsdk_zeeboid_vertex_t verts[4];
         uint16_t indices[4];
         uint16_t pixels[4];
         uint32_t nv = 1u, ni = 1u, w = 1u, h = 1u;

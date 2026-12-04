@@ -173,7 +173,7 @@ bool ReadVertexArray(const Bytes& b, VArray& out) {
 } // namespace
 
 Result ParseHeadM3g(const void* data, uint32_t size,
-                    HeadVertex* outVertices, uint32_t maxVertices,
+                    Vertex* outVertices, uint32_t maxVertices,
                     uint16_t* outIndices, uint32_t maxIndices,
                     uint32_t& outVertexCount, uint32_t& outIndexCount) {
     outVertexCount = 0u;
@@ -216,7 +216,7 @@ Result ParseHeadM3g(const void* data, uint32_t size,
     }
     if (pos.count > maxVertices) return Result::OutOfMemory;
     for (uint32_t i = 0u; i < pos.count; ++i) {
-        HeadVertex& v = outVertices[i];
+        Vertex& v = outVertices[i];
         v.x = pos.Comp(i * 3u) * ps + pb[0];
         v.y = pos.Comp(i * 3u + 1u) * ps + pb[1];
         v.z = pos.Comp(i * 3u + 2u) * ps + pb[2];

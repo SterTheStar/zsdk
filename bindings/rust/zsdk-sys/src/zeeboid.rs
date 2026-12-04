@@ -23,7 +23,7 @@ pub struct zsdk_zeeboid_entry_t {
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default)]
-pub struct zsdk_zeeboid_head_vertex_t {
+pub struct zsdk_zeeboid_vertex_t {
     pub x: f32,
     pub y: f32,
     pub z: f32,
@@ -42,7 +42,7 @@ extern "C" {
 
     pub fn zsdk_zeeboid_parse_head(
         data: *const c_void, size: u32,
-        out_vertices: *mut zsdk_zeeboid_head_vertex_t, max_vertices: u32,
+        out_vertices: *mut zsdk_zeeboid_vertex_t, max_vertices: u32,
         out_indices: *mut u16, max_indices: u32,
         out_vertex_count: *mut u32, out_index_count: *mut u32,
     ) -> zsdk_result_t;

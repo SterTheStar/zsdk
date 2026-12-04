@@ -87,8 +87,8 @@ static int l_parse_head(lua_State* L) {
     size_t len = 0;
     const char* data = luaL_checklstring(L, 1, &len);
     /* Scratch buffers as userdata (stack slots 2 and 3), collected by the GC. */
-    zsdk_zeeboid_head_vertex_t* verts = (zsdk_zeeboid_head_vertex_t*)lua_newuserdata(
-        L, sizeof(zsdk_zeeboid_head_vertex_t) * ZSDK_ZEEBOID_HEAD_MAX_VERTS);
+    zsdk_zeeboid_vertex_t* verts = (zsdk_zeeboid_vertex_t*)lua_newuserdata(
+        L, sizeof(zsdk_zeeboid_vertex_t) * ZSDK_ZEEBOID_HEAD_MAX_VERTS);
     uint16_t* idx = (uint16_t*)lua_newuserdata(L, sizeof(uint16_t) * ZSDK_ZEEBOID_HEAD_MAX_IDX);
     uint32_t nv = 0, ni = 0, i;
     zsdk_result_t r = zsdk_zeeboid_parse_head(data, (uint32_t)len, verts, ZSDK_ZEEBOID_HEAD_MAX_VERTS,

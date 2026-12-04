@@ -29,11 +29,11 @@ typedef struct zsdk_zeeboid_entry_t {
     char    nickname[ZSDK_ZEEBOID_NICKNAME_LEN]; /* UTF-8, NUL-terminated */
 } zsdk_zeeboid_entry_t;
 
-/** @brief Mirror of zsdk::zeeboid::HeadVertex. */
-typedef struct zsdk_zeeboid_head_vertex_t {
+/** @brief Mirror of zsdk::zeeboid::Vertex. */
+typedef struct zsdk_zeeboid_vertex_t {
     float x, y, z;
     float u, v;
-} zsdk_zeeboid_head_vertex_t;
+} zsdk_zeeboid_vertex_t;
 
 /* ZeeboidDb */
 ZSDK_C_API zsdk_zeeboid_db_t* zsdk_zeeboid_db_create(void);
@@ -49,7 +49,7 @@ ZSDK_C_API zsdk_result_t      zsdk_zeeboid_db_path(const zsdk_zeeboid_db_t* db, 
 
 /* Baked head: buffers from zsdk_fs_read_all_bytes. Indices are one triangle list. */
 ZSDK_C_API zsdk_result_t      zsdk_zeeboid_parse_head(const void* data, uint32_t size,
-                                                      zsdk_zeeboid_head_vertex_t* out_vertices, uint32_t max_vertices,
+                                                      zsdk_zeeboid_vertex_t* out_vertices, uint32_t max_vertices,
                                                       uint16_t* out_indices, uint32_t max_indices,
                                                       uint32_t* out_vertex_count, uint32_t* out_index_count);
 /* Uncompressed RGB565 DDS -> row-major RGB565 pixels in file order (first row is v = 0). */
