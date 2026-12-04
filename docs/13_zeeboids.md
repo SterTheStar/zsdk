@@ -2,6 +2,8 @@
 
 O Zeebo tem um avatar de sistema, o Zeeboid, criado no app Zeeboids e usado pelos jogos da Tectoy (Foot Camp, Zeebo Extreme...). O app grava os Zeeboids do console numa pasta compartilhada, `fs:/zeeboiddata/`, que qualquer jogo pode ler: um banco SQLite com a lista de Zeeboids e, para cada um, a cabeça já pronta (malha + textura do rosto composto). O módulo `zsdk::zeeboid` lê esses dados. Com ele, o jogo mostra o apelido do jogador e encaixa a cabeça do Zeeboid num corpo próprio, do mesmo jeito que os jogos originais fazem.
 
+Para montar o avatar inteiro (corpo animado, uniforme, ou um avatar padrão quando o console não tem Zeeboids), o módulo também lê as peças do próprio app Zeeboids, extraídas por `tools/zeeboid_extract.py` a partir da cópia do app de cada usuário.
+
 A leitura de `fs:/zeeboiddata` foi testada num console real. A SDK não traz nenhum asset do Zeeboids: os dados lidos são os que o usuário criou no próprio console.
 
 ## Visão rápida
@@ -13,8 +15,11 @@ A leitura de `fs:/zeeboiddata` foi testada num console real. A SDK não traz nen
 | `ParseHeadM3g` | Lê `head00.m3g`/`head01.m3g`: posições + UV e índices de triângulos |
 | `DecodeFaceDds` | Lê `texture.dds` (RGB565 sem compressão) para pixels prontos para `TextureFormat::RGB565`, na ordem do arquivo |
 | `SqliteReader` | Leitor SQLite 3 mínimo, só leitura, sobre um buffer em memória (C++ apenas) |
+| `PartLibrary` | Peças extraídas: corpos animados, cabeças, narizes, cabelos, uniformes e rosto composto |
+| `BodyMesh`, `HeadPose`, `HeadAnchorMatrix` | Frames do corpo e a pose da âncora da cabeça em cada frame |
+| `ParseZtx`, `DecodeZtx`, `HalveRgb565` | Texturas ATC (`.ztx`) decodificadas em software, e redução pela metade |
 
-Nada do módulo aloca: o banco é lido inteiro com `FileSystem::ReadAllBytes`, analisado e liberado em `Load`, e os leitores de cabeça e rosto escrevem em arrays do chamador.
+Nada do módulo aloca além dos arquivos lidos: o banco é lido inteiro com `FileSystem::ReadAllBytes`, analisado e liberado em `Load`, e os leitores escrevem em arrays do chamador. A exceção é `PartLibrary`, que mantém os arquivos de malha em memória enquanto existir (cerca de 3 MB, quase tudo nos dois corpos).
 
 ## Pré-requisitos
 
@@ -144,6 +149,56 @@ if db:load(fs) == 0 then
 end
 ```
 
+## Avatar completo com as peças do app
+
+O console só guarda a cabeça pronta de cada Zeeboid. O resto (os corpos com as 9 animações do editor, os 12 uniformes, as peças soltas da cabeça e as partes do rosto) fica dentro do app Zeeboids. A SDK não distribui essas peças, porque são da Tectoy. Cada usuário as extrai da própria cópia do app:
+
+```powershell
+python tools/zeeboid_extract.py Zeeboids.zip zeeboid
+```
+
+O script só usa a biblioteca padrão do Python. Ele aceita o `.zip` do app ou o `resources.pakz` e grava os arquivos compactos de [avatar_parts.hpp](../include/zsdk/zeeboid/avatar_parts.hpp): `.zga` para os corpos, `.zgm` para as peças e `tex/*.ztx` para as texturas ATC recortadas. Copie a pasta para o diretório do app e passe o caminho a `PartLibrary::Load`. A pasta `/zeeboid/` na raiz do repositório está no `.gitignore`.
+
+### Desenhar um Zeeboid animado
+
+```cpp
+#include "zsdk/zeeboid/avatar_parts.hpp"
+
+zsdk::zeeboid::PartLibrary parts;
+if (zsdk::Failed(parts.Load(fs, "zeeboid"))) { /* sem peças: só cabeças prontas */ }
+
+const zsdk::zeeboid::BodyMesh& body = parts.GetBody(entry.female != 0);
+static zsdk::zeeboid::Vertex bodyVerts[640];
+static uint16_t bodyIdx[2304];
+body.CopyIndices(bodyIdx, 2304);
+
+static uint16_t pixels[256 * 256];
+parts.DecodeUniform(fs, entry.uniformId, pixels, 256 * 256);   // textura do corpo
+
+// A cada frame:
+zsdk::zeeboid::BodyAnim anim;
+zsdk::zeeboid::HeadPose pose;
+body.GetAnim(zsdk::zeeboid::kAnimIdle, anim);
+body.UnpackFrame(anim, body.FrameAt(anim, timeMs), bodyVerts, 640, pose);
+float head[16];
+zsdk::zeeboid::HeadAnchorMatrix(pose, head);
+// desenhar o corpo; push; multiplicar por head; desenhar a cabeça pronta; pop
+```
+
+Os corpos têm 608 vértices e 2250 índices. As animações rodam a 24 fps; a 0 é a de espera (59 frames).
+
+### Avatar sem Zeeboid no console
+
+Com as peças, dá para montar uma cabeça a partir de um `AvatarDesc` (os ids das tabelas `zeeboid_*`, ou `DefaultAvatarDesc()`):
+
+| Peça | Malha | Textura | Cor (`glColor` com `GL_MODULATE`) |
+| :--- | :--- | :--- | :--- |
+| cabeça | `UnpackPart(PartKind::Head, desc.head)` | `ComposeFace(fs, desc)` | branco |
+| nariz | `UnpackPart(PartKind::Nose, desc.nose)` | `DecodeTexture(fs, "skin")` | `SkinColor(desc.skin)` |
+| cabelo | `UnpackPart(PartKind::Hair, desc.hair)` | `DecodeTexture(fs, "skin")` | `PaletteColor(desc.hairColor)` |
+
+`ComposeFace` pinta olhos, íris, sobrancelhas e boca sobre o atlas de pele já tingido, como o app faz. As posições das peças do rosto foram ajustadas a olho, e os campos de posição, escala e rotação do banco ainda não são usados. Uma peça do rosto que falte é pulada.
+
 ## Referência da API
 
 ### C++ (`zsdk/zeeboid/`)
@@ -158,6 +213,12 @@ end
 | `DecodeFaceDds(...)` | Aceita DDS RGB 16 bits com máscaras 5:6:5, até 2048x2048 |
 | `SqliteReader::Open`, `FindTable`, `Scan`; `SqliteRecord::Get`, `GetInt`, `GetText`, `TextEquals` | Leitura genérica de tabelas |
 | `kMaxZeeboids` (8), `kNicknameLength` (24), `kZeeboidPathLength` (64), `kHeadMaxVertices` (1024), `kHeadMaxIndices` (4096) | Limites |
+| `PartLibrary::Load(fs, dir)`, `Unload`, `GetPartCount`, `UnpackPart`, `GetBody` | Peças extraídas; `NotFound` se não houver |
+| `PartLibrary::DecodeTexture(fs, name)`, `DecodeUniform(fs, n)`, `ComposeFace(fs, desc)` | Texturas 256x256 RGB565 |
+| `BodyMesh::GetAnim`, `FrameAt`, `CopyIndices`, `UnpackFrame` | Corpo e animações |
+| `HeadAnchorMatrix`, `PaletteColor`, `SkinColor`, `DefaultAvatarDesc` | Auxiliares |
+| `ParseZtx`, `ZtxTexel`, `DecodeZtx`, `HalveRgb565`, `PackRgb565`, `UnpackRgb565` | Texturas ATC e RGB565 |
+| `StaticMeshCount`, `UnpackStaticMesh` | `.zgm` sobre um buffer |
 
 ### ABI C (`c/zsdk_c_zeeboid.h`)
 
@@ -169,8 +230,13 @@ end
 | `zsdk_zeeboid_db_path(db, i, file, out, size)` | `BuildPath` |
 | `zsdk_zeeboid_parse_head(...)` | `ParseHeadM3g` |
 | `zsdk_zeeboid_decode_face(...)` | `DecodeFaceDds` |
+| `zsdk_zeeboid_parts_create`, `_destroy`, `_load(parts, fs, dir)` | handle de `PartLibrary` |
+| `zsdk_zeeboid_parts_count`, `_unpack` | `GetPartCount`, `UnpackPart` |
+| `zsdk_zeeboid_parts_body_info`, `_body_indices`, `_anim_info`, `_body_frame(..., time_ms, ...)` | `BodyMesh` |
+| `zsdk_zeeboid_parts_texture`, `_uniform`, `_compose_face` | texturas (recebem o `zsdk_fs_t*`) |
+| `zsdk_zeeboid_default_desc`, `_palette_color`, `_skin_color`, `_head_matrix`, `_halve_rgb565` | auxiliares |
 
-No Rust, o módulo é `zsdk::zeeboid` (`ZeeboidDb`, `Entry`, `parse_head`, `decode_face`). No Lua, é `zsdk.zeeboid` (`new_db`, `parse_head`, `decode_face`; o objeto tem `load`, `count`, `get` e `path`, com índice a partir de 0).
+No Rust, o módulo é `zsdk::zeeboid` (`ZeeboidDb`, `Entry`, `parse_head`, `decode_face`, `PartLibrary`, `PartKind`, `AvatarDesc`, `head_matrix`...). No Lua, é `zsdk.zeeboid` (`new_db`, `parse_head`, `decode_face`, `load_parts`, `default_desc`, `palette_color`, `skin_color`, `head_matrix`, `halve_rgb565` e as constantes `PART_*`; o banco tem `load`, `count`, `get` e `path`, com índice a partir de 0, e as peças têm `count`, `unpack`, `body_info`, `body_indices`, `anim_info`, `body_frame`, `texture`, `uniform` e `compose_face`).
 
 ## Limites e armadilhas
 
@@ -178,7 +244,8 @@ No Rust, o módulo é `zsdk::zeeboid` (`ZeeboidDb`, `Entry`, `parse_head`, `deco
 - **Leia uma vez, fora do frame.** O banco tem poucos KB, mas `head00.m3g` e `texture.dds` somam ~140 KB por Zeeboid. Carregue no menu ou numa tela de loading.
 - **O rosto ocupa 128 KB em RGB565.** Para Zeeboids vistos de longe, reduza a textura (por exemplo, pela metade em cada eixo) antes de criar a textura, e use `head01.m3g`.
 - **Linhas grandes do SQLite são puladas.** O leitor não segue páginas de overflow. As tabelas que a SDK lê têm linhas pequenas, mas outras tabelas do banco podem ter.
-- **Não distribua os arquivos.** As cabeças, rostos e peças do Zeeboids são conteúdo da Tectoy e do usuário. Leia do console; não copie para dentro do `.mod`.
+- **Decodificar ATC custa CPU.** `ComposeFace` e `DecodeTexture` decodificam texel a texel em software. Faça isso no loading, não durante o jogo.
+- **Não distribua os arquivos.** As cabeças, rostos e peças do Zeeboids são conteúdo da Tectoy e do usuário. Leia do console e das peças extraídas pelo próprio usuário; não as copie para dentro de um `.mod` publicado nem para um repositório.
 
 ## Veja também
 

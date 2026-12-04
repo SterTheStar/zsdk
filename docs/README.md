@@ -72,7 +72,7 @@ A documentação segue a organização do Diátaxis: um tutorial para aprender, 
 | **Arquitetura e portabilidade** | [10_arquitetura_e_portabilidade.md](./10_arquitetura_e_portabilidade.md) | camadas, backends, orçamento de memória, limites do hardware |
 | **Referência da API** | [11_referencia_da_api.md](./11_referencia_da_api.md) | mapa de headers, códigos de erro, macros e opções CMake |
 | **Solução de problemas** | [12_solucao_de_problemas.md](./12_solucao_de_problemas.md) | sintoma, causa e correção por área |
-| **Zeeboids** | [13_zeeboids.md](./13_zeeboids.md) | `ZeeboidDb`, cabeça pronta (`head00.m3g`) e rosto (`texture.dds`) do console |
+| **Zeeboids** | [13_zeeboids.md](./13_zeeboids.md) | `ZeeboidDb`, cabeça pronta e rosto do console, avatar completo com as peças extraídas do app |
 | **Bindings C, Lua e Rust** | [../bindings/README.md](../bindings/README.md) | ABI C99, bindings Lua e Rust, paridade verificada |
 
 ## Exemplos
