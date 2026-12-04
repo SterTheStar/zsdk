@@ -46,6 +46,10 @@ struct DeviceSlot {
     bool                      hasAxisBounds;
     AEEHIDPositionInfo        minPos;
     AEEHIDPositionInfo        maxPos;
+    /* Boomerang start-up: 0 = no packet read yet, 1 = waiting for the counter to move,
+     * 2 = start command sent. lastCounter is the counter seen in state 1. */
+    uint8_t                   boomState;
+    uint8_t                   lastCounter;
 };
 
 int16_t NegateAxis16(int16_t v) {
@@ -235,10 +239,13 @@ public:
      *   nVY         8-bit packet counter
      * Packets alternate between the two players, so each read updates one of them.
      *
-     * The original games send a command through Rumble at startup and wait for the counter to
-     * move before trusting the receiver; whether real hardware needs it is still unverified.
+     * Start-up, as Zeebo Sports Queimada does it (dodgeball.mod 0x322a4 / 0x3231c): once the
+     * counter has moved (the receiver is alive), it calls Rumble(dev, 0x300, 0x2000 | rate),
+     * with the sampling-rate bits from its settings; 0 here, the first entry of its table.
+     * The receiver streams before that, so the command only configures it.
      */
-    static void PollBoomerang(IHIDDevice* dev, GamepadState* pads, uint8_t first) {
+    static void PollBoomerang(DeviceSlot& slot, GamepadState* pads, uint8_t first) {
+        IHIDDevice* dev = slot.device;
         AEEHIDButtonInfo btnInfo;
         uint32 timestamp = 0;
         boolean dropped = FALSE;
@@ -248,6 +255,15 @@ public:
         MEMSET(&p, 0, sizeof(p));
         if (IHIDDevice_GetPositionState(dev, &p) != AEE_SUCCESS) {
             return;
+        }
+        const uint8_t counter = static_cast<uint8_t>(p.nVY & 0xFF);
+        if (slot.boomState == 0u) {
+            slot.lastCounter = counter;
+            slot.boomState = 1u;
+        } else if (slot.boomState == 1u && counter != slot.lastCounter) {
+            const int r = IHIDDevice_Rumble(dev, 0x300, 0x2000);
+            slot.boomState = 2u;
+            ZSDK_LOG_INFO("INP", "Boomerang receiver alive; start command sent (%d)", r);
         }
         const uint8_t player = static_cast<uint8_t>(p.nRy & 1);
         const uint8_t idx = static_cast<uint8_t>(first + player);
@@ -341,6 +357,8 @@ public:
                     slot.vendorId = devInfo.wVendorID;
                     slot.productId = devInfo.wProductID;
                     slot.profile = DetectControllerProfile(devInfo);
+                    slot.boomState = 0u;
+                    slot.lastCounter = 0u;
                     slot.thumbMapping = nullptr;
                     slot.hasThumbsticks =
                         (AEEHIDThumbstick_InitializeMapping(dev, &slot.thumbMapping) == AEE_SUCCESS);
@@ -514,7 +532,7 @@ void InputManager::Update(uint32_t deltaTimeMs) {
         }
         pad.m_kind = KindOfProfile(slot.profile);
         if (slot.profile == ControllerProfile::Boomerang) {
-            ZeeboInputBridge::PollBoomerang(slot.device, m_gamepads, i);
+            ZeeboInputBridge::PollBoomerang(slot, m_gamepads, i);
             continue;
         }
 
