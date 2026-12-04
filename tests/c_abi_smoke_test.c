@@ -93,6 +93,30 @@ int main(void) {
         zsdk_zeeboid_db_destroy(db);
     }
 
+    /* Zeeboid avatar parts: not extracted, helpers */
+    {
+        zsdk_zeeboid_parts_t* parts = zsdk_zeeboid_parts_create();
+        zsdk_zeeboid_desc_t desc;
+        zsdk_zeeboid_head_pose_t pose = { { 1.0f, 2.0f, 3.0f }, { 0.0f, 0.0f, 0.0f, 1.0f } };
+        float m[16];
+        uint8_t rgb[3];
+        uint16_t px[16] = { 0 };
+
+        failures += check_int("zsdk_zeeboid_parts_create", parts != NULL ? 1 : 0, 1);
+        failures += check_int("zeeboid_parts_count_empty", (int)zsdk_zeeboid_parts_count(parts, ZSDK_ZEEBOID_PART_HAIR), 0);
+        failures += check_int("zeeboid_parts_uniform_null_fs",
+                              (int)zsdk_zeeboid_parts_uniform(parts, NULL, 0u, px, 16u), (int)ZSDK_C_ERR_INVALID_ARG);
+        zsdk_zeeboid_default_desc(&desc);
+        failures += check_int("zeeboid_default_desc_skin", (int)desc.skin, 1);
+        zsdk_zeeboid_head_matrix(&pose, m);
+        failures += check_int("zeeboid_head_matrix", (m[0] == 1.0f && m[5] == 1.0f && m[13] == 2.0f) ? 1 : 0, 1);
+        zsdk_zeeboid_skin_color(12u, rgb); /* wraps to 0 */
+        failures += check_int("zeeboid_skin_color_wrap", (int)rgb[0], 0xf7);
+        zsdk_zeeboid_palette_color(0u, rgb);
+        zsdk_zeeboid_halve_rgb565(px, 4u);
+        zsdk_zeeboid_parts_destroy(parts);
+    }
+
     if (failures != 0) {
         return 1;
     }

@@ -56,6 +56,7 @@ SHARED_ENUMS = [
     ("net/network_mgr.hpp",      "NetworkState",   "zsdk_c_net.h",      "zsdk_net_state_t",      "net.rs",      "ZsdkNetState"),
     ("net/socket.hpp",           "SocketProtocol", "zsdk_c_net.h",      "zsdk_socket_proto_t",   "net.rs",      "ZsdkSocketProto"),
     ("security/crypto.hpp",      "HashAlgorithm",  "zsdk_c_security.h", "zsdk_hash_algo_t",      "security.rs", "ZsdkHashAlgo"),
+    ("zeeboid/avatar_parts.hpp", "PartKind",       "zsdk_c_zeeboid.h",  "zsdk_zeeboid_part_kind_t", "zeeboid.rs", "ZsdkZeeboidPart"),
 ]
 
 # C++ headers whose public methods are tracked against src/c/*.cpp

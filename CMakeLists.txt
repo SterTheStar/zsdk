@@ -49,6 +49,9 @@ set(ZSDK_SOURCES
     src/zeeboid/sqlite_reader.cpp
     src/zeeboid/zeeboid_db.cpp
     src/zeeboid/baked_head.cpp
+    src/zeeboid/ztx.cpp
+    src/zeeboid/avatar_parts.cpp
+    src/zeeboid/avatar_face.cpp
     src/debug/file_log.cpp
 )
 
