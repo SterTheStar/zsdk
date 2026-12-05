@@ -11,6 +11,7 @@ set(_ZSDK_LUA_SOURCES
     src/zsdk_lua_fs.c
     src/zsdk_lua_net.c
     src/zsdk_lua_security.c
+    src/zsdk_lua_zeeboid.c
 )
 
 if(ZSDK_LUA_INCLUDE_DIR)

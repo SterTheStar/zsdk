@@ -5,14 +5,10 @@
 
 #include "zsdk/c/zsdk_c_fs.h"
 #include "zsdk_c_helpers.hpp"
-#include "zsdk/fs/filesystem.hpp"
+#include "zsdk_c_fs_internal.hpp"
 #include "zsdk/fs/local_storage.hpp"
 #include "zsdk/fs/savegame.hpp"
 #include "zsdk/fs/ram_cache.hpp"
-
-struct zsdk_fs_t {
-    zsdk::fs::FileSystem fs;
-};
 
 struct zsdk_file_t {
     zsdk::fs::File file;

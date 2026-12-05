@@ -58,4 +58,7 @@
 #include "zsdk/security/crypto.hpp"
 #include "zsdk/security/license.hpp"
 
+#include "zsdk/zeeboid/zeeboid_db.hpp"
+#include "zsdk/zeeboid/baked_head.hpp"
+
 #endif /* ZSDK_HPP */

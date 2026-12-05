@@ -70,6 +70,29 @@ int main(void) {
         zsdk_input_destroy(inp);
     }
 
+    /* Zeeboids: empty database and rejection of malformed buffers */
+    {
+        static const char junk[160] = "not an m3g nor a dds";
+        zsdk_zeeboid_vertex_t verts[4];
+        uint16_t indices[4];
+        uint16_t pixels[4];
+        uint32_t nv = 1u, ni = 1u, w = 1u, h = 1u;
+        zsdk_zeeboid_entry_t entry;
+        zsdk_zeeboid_db_t* db = zsdk_zeeboid_db_create();
+
+        failures += check_int("zsdk_zeeboid_db_create", db != NULL ? 1 : 0, 1);
+        failures += check_int("zeeboid_db_count_empty", (int)zsdk_zeeboid_db_count(db), 0);
+        failures += check_int("zeeboid_db_get_empty", (int)zsdk_zeeboid_db_get(db, 0u, &entry), (int)ZSDK_C_ERR_NOT_FOUND);
+        failures += check_int("zeeboid_parse_head_junk",
+                              (int)zsdk_zeeboid_parse_head(junk, sizeof(junk), verts, 4u, indices, 4u, &nv, &ni),
+                              (int)ZSDK_C_ERR_NOT_SUPPORTED);
+        failures += check_int("zeeboid_parse_head_counts", (int)(nv + ni), 0);
+        failures += check_int("zeeboid_decode_face_junk",
+                              (int)zsdk_zeeboid_decode_face(junk, sizeof(junk), pixels, 4u, &w, &h),
+                              (int)ZSDK_C_ERR_NOT_SUPPORTED);
+        zsdk_zeeboid_db_destroy(db);
+    }
+
     if (failures != 0) {
         return 1;
     }
