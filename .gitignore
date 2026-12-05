@@ -31,3 +31,4 @@ Thumbs.db
 # Runtime savegame data
 udata/
 *.sav
+__pycache__/

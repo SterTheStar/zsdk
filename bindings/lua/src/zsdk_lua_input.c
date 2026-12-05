@@ -252,6 +252,13 @@ static int l_kbm_has_keyboard(lua_State* L) {
     return 1;
 }
 
+/* 0 none, 1 standard, 2 Boomerang, 3 PlayStation, 4 generic HID (zsdk.input.KIND_*). */
+static int l_input_controller_kind(lua_State* L) {
+    lua_pushinteger(L, (lua_Integer)zsdk_input_controller_kind(
+        check_input(L, 1), (uint8_t)luaL_optinteger(L, 2, 0)));
+    return 1;
+}
+
 static int l_kbm_has_mouse(lua_State* L) {
     lua_pushboolean(L, zsdk_kbm_has_mouse(((zsdk_lua_kbm_ud*)luaL_checkudata(L, 1, ZSDK_LUA_KBM_MT))->ptr));
     return 1;
@@ -270,6 +277,7 @@ static const luaL_Reg kInputMethods[] = {
     { "hold_duration_ms",   l_input_hold_duration_ms   },
     { "is_combo_triggered", l_input_is_combo_triggered },
     { "motion",             l_input_motion             },
+    { "controller_kind",    l_input_controller_kind    },
     { "__gc",               l_input_gc                 },
     { NULL,                 NULL                       }
 };
@@ -338,5 +346,10 @@ int luaopen_zsdk_input(lua_State* L) {
     lua_pushinteger(L, ZSDK_BTN_START);          lua_setfield(L, -2, "BTN_START");
     lua_pushinteger(L, ZSDK_BTN_BACK);           lua_setfield(L, -2, "BTN_BACK");
     lua_pushinteger(L, ZSDK_BTN_HOME);           lua_setfield(L, -2, "BTN_HOME");
+    lua_pushinteger(L, 0);                       lua_setfield(L, -2, "KIND_NONE");
+    lua_pushinteger(L, 1);                       lua_setfield(L, -2, "KIND_STANDARD");
+    lua_pushinteger(L, 2);                       lua_setfield(L, -2, "KIND_BOOMERANG");
+    lua_pushinteger(L, 3);                       lua_setfield(L, -2, "KIND_PLAYSTATION");
+    lua_pushinteger(L, 4);                       lua_setfield(L, -2, "KIND_GENERIC");
     return 1;
 }

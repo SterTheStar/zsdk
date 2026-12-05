@@ -73,6 +73,7 @@ if(ZSDK_BUILD_ZEEBO)
 else()
     list(APPEND ZSDK_SOURCES
         src/platform/windows/windows_backend.cpp
+        src/platform/windows/windows_wiimote.cpp
     )
 endif()
 
@@ -99,6 +100,10 @@ if(ZSDK_ENABLE_LUA_VM)
 endif()
 
 add_library(zsdk STATIC ${ZSDK_SOURCES})
+if(WIN32 AND NOT ZSDK_BUILD_ZEEBO)
+    # Wii Remote (windows_wiimote.cpp): HID e SetupAPI.
+    target_link_libraries(zsdk PUBLIC hid setupapi)
+endif()
 if(ZSDK_ENABLE_LUA_VM)
     target_link_libraries(zsdk PUBLIC zsdk_lua_runtime)
 endif()
