@@ -157,7 +157,10 @@ public:
     PartLibrary();
     ~PartLibrary();
 
-    /** @brief Reads the meshes. NotFound if the parts were not extracted. */
+    /**
+     * @brief Reads the meshes. NotFound if the parts were not extracted;
+     * InvalidArg if @p dir is longer than 47 bytes (it is never truncated).
+     */
     Result Load(fs::FileSystem& fs, const char* dir);
     void   Unload();
     bool   IsLoaded() const { return m_loaded; }

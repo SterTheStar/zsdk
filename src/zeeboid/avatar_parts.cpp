@@ -71,9 +71,11 @@ void CopyIndices(const uint8_t* src, uint32_t n, uint16_t* out) {
     for (uint32_t i = 0u; i < n; ++i) out[i] = static_cast<uint16_t>(U16(src + 2u * i));
 }
 
-void AppendStr(char* dst, uint32_t size, uint32_t& len, const char* s) {
+/** Appends @p s; false when it did not fit (the result is truncated and must not be used). */
+bool AppendStr(char* dst, uint32_t size, uint32_t& len, const char* s) {
     while (*s && len + 1u < size) dst[len++] = *s++;
     dst[len] = '\0';
+    return *s == '\0';
 }
 
 } // namespace
@@ -266,7 +268,11 @@ Result PartLibrary::Load(fs::FileSystem& fs, const char* dir) {
     if (!dir) dir = "zeeboid";
     uint32_t dirLen = 0u;
     m_dir[0] = '\0';
-    AppendStr(m_dir, sizeof(m_dir), dirLen, dir);
+    if (!AppendStr(m_dir, sizeof(m_dir), dirLen, dir)) {
+        // A truncated directory names another place: refuse it instead of reading from there.
+        m_dir[0] = '\0';
+        return Result::InvalidArg;
+    }
 
     const uint32_t files = kFileParts + static_cast<uint32_t>(PartKind::Count);
     for (uint32_t i = 0u; i < files; ++i) {
@@ -274,9 +280,12 @@ Result PartLibrary::Load(fs::FileSystem& fs, const char* dir) {
         char path[96];
         uint32_t len = 0u;
         path[0] = '\0';
-        AppendStr(path, sizeof(path), len, m_dir);
-        AppendStr(path, sizeof(path), len, "/");
-        AppendStr(path, sizeof(path), len, name);
+        if (!AppendStr(path, sizeof(path), len, m_dir) || !AppendStr(path, sizeof(path), len, "/") ||
+            !AppendStr(path, sizeof(path), len, name)) {
+            Unload();
+            m_dir[0] = '\0';
+            return Result::InvalidArg;
+        }
         const bool required = i < kFileParts + kRequiredParts;
         if (!fs.Exists(path)) {
             if (required) {
@@ -324,10 +333,10 @@ Result PartLibrary::ReadTex(fs::FileSystem& fs, const char* name, void** outBuf,
     char path[96];
     uint32_t len = 0u;
     path[0] = '\0';
-    AppendStr(path, sizeof(path), len, m_dir);
-    AppendStr(path, sizeof(path), len, "/tex/");
-    AppendStr(path, sizeof(path), len, name);
-    AppendStr(path, sizeof(path), len, ".ztx");
+    if (!AppendStr(path, sizeof(path), len, m_dir) || !AppendStr(path, sizeof(path), len, "/tex/") ||
+        !AppendStr(path, sizeof(path), len, name) || !AppendStr(path, sizeof(path), len, ".ztx")) {
+        return Result::InvalidArg;
+    }
     if (!fs.Exists(path)) return Result::NotFound;
     return fs.ReadAllBytes(path, outBuf, outSize);
 }
