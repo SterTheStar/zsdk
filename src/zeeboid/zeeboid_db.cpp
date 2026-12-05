@@ -6,6 +6,7 @@
 #include "zsdk/zeeboid/zeeboid_db.hpp"
 #include "zsdk/zeeboid/sqlite_reader.hpp"
 #include "zsdk/fs/filesystem.hpp"
+#include "zsdk/debug/logger.hpp"
 
 #include <string.h>
 
@@ -128,7 +129,9 @@ Result ZeeboidDb::Parse(const void* data, uint32_t size, const char* baseDir) {
     if (slots == 0u || zeeboids == 0u) return Result::NotSupported;
 
     ParseCtx ctx = { m_entries, 0u };
-    db.Scan(slots, SlotRow, &ctx);
+    uint32_t skipped = 0u, n = 0u;
+    db.Scan(slots, SlotRow, &ctx, &n);
+    skipped += n;
     // Slot order (insertion sort, at most kMaxZeeboids entries).
     for (uint32_t i = 1u; i < ctx.count; ++i) {
         ZeeboidEntry e = m_entries[i];
@@ -136,9 +139,17 @@ Result ZeeboidDb::Parse(const void* data, uint32_t size, const char* baseDir) {
         for (; j > 0u && m_entries[j - 1u].slot > e.slot; --j) m_entries[j] = m_entries[j - 1u];
         m_entries[j] = e;
     }
-    db.Scan(zeeboids, ZeeboidRow, &ctx);
+    db.Scan(zeeboids, ZeeboidRow, &ctx, &n);
+    skipped += n;
     const uint32_t body = db.FindTable("zeeboid_body");
-    if (body != 0u) db.Scan(body, BodyRow, &ctx);
+    if (body != 0u) {
+        db.Scan(body, BodyRow, &ctx, &n);
+        skipped += n;
+    }
+    if (skipped != 0u) {
+        // Rows with SQLite overflow pages are not read (see SqliteReader); the list may be partial.
+        ZSDK_LOG_WARN("ZBD", "zeeboid.db: %u row(s) skipped, list may be incomplete", skipped);
+    }
     m_count = ctx.count;
     return Result::Ok;
 }

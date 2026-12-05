@@ -7,7 +7,8 @@
  * reader keeps a pointer to the caller's buffer, which must outlive it.
  *
  * Limitations: rows larger than the page's local payload (rows with overflow
- * pages) are skipped; indices and WITHOUT ROWID tables are not read.
+ * pages) are skipped and counted (see Scan's outSkipped); indices and WITHOUT
+ * ROWID tables are not read.
  */
 
 #ifndef ZSDK_ZEEBOID_SQLITE_READER_HPP
@@ -76,12 +77,14 @@ public:
 
     /**
      * @brief Visits every row of the table rooted at @p rootPage, in rowid order.
+     * @param outSkipped Optional: receives the number of rows that were not visited because they
+     *        use overflow pages or are malformed. 0 means the scan read the whole table.
      * @return false if the visitor stopped the scan.
      */
-    bool Scan(uint32_t rootPage, SqliteRowFn fn, void* userData) const;
+    bool Scan(uint32_t rootPage, SqliteRowFn fn, void* userData, uint32_t* outSkipped = nullptr) const;
 
 private:
-    bool ScanPage(uint32_t page, SqliteRowFn fn, void* userData, uint32_t depth) const;
+    bool ScanPage(uint32_t page, SqliteRowFn fn, void* userData, uint32_t depth, uint32_t& skipped) const;
 
     const uint8_t* m_data;
     uint32_t       m_size;

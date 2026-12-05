@@ -195,4 +195,11 @@ if(ZSDK_ENABLE_TESTS)
     add_library(zsdk_c_abi_compile_test OBJECT tests/c_abi_smoke_test.c)
     set_target_properties(zsdk_c_abi_compile_test PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
     target_include_directories(zsdk_c_abi_compile_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+    if(NOT CMAKE_CROSSCOMPILING)
+        # SqliteReader has no platform dependencies: build it alone and run it on the host.
+        add_executable(zsdk_sqlite_reader_test tests/sqlite_reader_test.cpp src/zeeboid/sqlite_reader.cpp)
+        target_include_directories(zsdk_sqlite_reader_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        add_test(NAME zsdk_sqlite_reader COMMAND zsdk_sqlite_reader_test)
+    endif()
 endif()

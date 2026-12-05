@@ -177,7 +177,7 @@ No Rust, o módulo é `zsdk::zeeboid` (`ZeeboidDb`, `Entry`, `parse_head`, `deco
 - **Sempre tenha um avatar padrão.** O console pode não ter nenhum Zeeboid, e a pasta de um Zeeboid pode estar incompleta. Trate `NotFound` e qualquer falha de leitura como "use o padrão".
 - **Leia uma vez, fora do frame.** O banco tem poucos KB, mas `head00.m3g` e `texture.dds` somam ~140 KB por Zeeboid. Carregue no menu ou numa tela de loading.
 - **O rosto ocupa 128 KB em RGB565.** Para Zeeboids vistos de longe, reduza a textura (por exemplo, pela metade em cada eixo) antes de criar a textura, e use `head01.m3g`.
-- **Linhas grandes do SQLite são puladas.** O leitor não segue páginas de overflow. As tabelas que a SDK lê têm linhas pequenas, mas outras tabelas do banco podem ter.
+- **Linhas grandes do SQLite são puladas.** O leitor não segue páginas de overflow. As tabelas que a SDK lê têm linhas pequenas, mas outras tabelas do banco podem ter. As linhas puladas são contadas: `SqliteReader::Scan` devolve o total no parâmetro opcional `outSkipped` (0 quer dizer que a tabela foi lida inteira), e `ZeeboidDb` registra um aviso no log quando a lista pode estar incompleta. O teste `tests/sqlite_reader_test.cpp` fixa esse comportamento.
 - **Não distribua os arquivos.** As cabeças, rostos e peças do Zeeboids são conteúdo da Tectoy e do usuário. Leia do console; não copie para dentro do `.mod`.
 
 ## Veja também
