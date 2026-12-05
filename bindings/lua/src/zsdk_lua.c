@@ -16,6 +16,7 @@ int luaopen_zsdk(lua_State* L) {
     luaopen_zsdk_fs(L);       lua_setfield(L, -2, "fs");
     luaopen_zsdk_net(L);      lua_setfield(L, -2, "net");
     luaopen_zsdk_security(L); lua_setfield(L, -2, "security");
+    luaopen_zsdk_zeeboid(L);  lua_setfield(L, -2, "zeeboid");
 
     return 1;
 }

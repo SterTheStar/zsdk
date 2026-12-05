@@ -43,8 +43,15 @@ set(ZSDK_SOURCES
     src/c/zsdk_c_fs.cpp
     src/c/zsdk_c_net.cpp
     src/c/zsdk_c_security.cpp
+    src/c/zsdk_c_zeeboid.cpp
     src/fs/savegame.cpp
     src/fs/vfs.cpp
+    src/zeeboid/sqlite_reader.cpp
+    src/zeeboid/zeeboid_db.cpp
+    src/zeeboid/baked_head.cpp
+    src/zeeboid/ztx.cpp
+    src/zeeboid/avatar_parts.cpp
+    src/zeeboid/avatar_face.cpp
     src/debug/file_log.cpp
 )
 
@@ -191,4 +198,11 @@ if(ZSDK_ENABLE_TESTS)
     add_library(zsdk_c_abi_compile_test OBJECT tests/c_abi_smoke_test.c)
     set_target_properties(zsdk_c_abi_compile_test PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
     target_include_directories(zsdk_c_abi_compile_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+    if(NOT CMAKE_CROSSCOMPILING)
+        # SqliteReader has no platform dependencies: build it alone and run it on the host.
+        add_executable(zsdk_sqlite_reader_test tests/sqlite_reader_test.cpp src/zeeboid/sqlite_reader.cpp)
+        target_include_directories(zsdk_sqlite_reader_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        add_test(NAME zsdk_sqlite_reader COMMAND zsdk_sqlite_reader_test)
+    endif()
 endif()

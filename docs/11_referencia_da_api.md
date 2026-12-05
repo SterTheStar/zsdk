@@ -49,7 +49,8 @@ A tabela abaixo é o índice por domínio. A coluna "Capítulo" aponta para o gu
 | Rede | `net/socket.hpp`, `http_client.hpp`, `network_mgr.hpp`, `bluetooth.hpp` | `Socket`, `HttpClient`, `NetworkManager`, `BluetoothManager` | [07](./08_audio_rede_seguranca.md) |
 | Segurança | `security/crypto.hpp`, `license.hpp` | `Random`, `Hash`, `Hmac`, `Cipher`, `Rsa`, `LicenseManager`, `LicenseStatus` | [07](./08_audio_rede_seguranca.md) |
 | Scripting | `script/lua_vm.hpp` | `LuaVM` | [08](./09_scripting_lua.md) |
-| ABI C99 | `c/zsdk_c.h` e os oito headers por módulo | funções `zsdk_*` e handles opacos | [Bindings](../bindings/README.md) |
+| Zeeboids | `zeeboid/zeeboid_db.hpp`, `baked_head.hpp`, `sqlite_reader.hpp`, `avatar_parts.hpp`, `ztx.hpp` | `ZeeboidDb`, `ZeeboidEntry`, `ParseHeadM3g`, `DecodeFaceDds`, `SqliteReader`, `PartLibrary`, `BodyMesh`, `AvatarDesc`, `ZtxImage` | [13](./13_zeeboids.md) |
+| ABI C99 | `c/zsdk_c.h` e os nove headers por módulo | funções `zsdk_*` e handles opacos | [Bindings](../bindings/README.md) |
 
 ### Detalhe por módulo
 
@@ -69,6 +70,8 @@ A tabela abaixo é o índice por domínio. A coluna "Capítulo" aponta para o gu
 
 **Segurança.** `Random` usa `IRandomSource` com fallback `GETRAND`. `Hash` cobre MD5 e SHA-1, `Hmac` cobre HMAC-MD5 e HMAC-SHA1, `Cipher` embrulha `ICipher1` e `Rsa` embrulha `IRSA`. `LicenseManager::CheckLicense` devolve `LicenseStatus` com validade e dias restantes.
 
+**Zeeboids.** `ZeeboidDb` lê o `zeeboid.db` que o app Zeeboids grava em `fs:/zeeboiddata/` e lista os Zeeboids do console com a pasta de cada um. `ParseHeadM3g` e `DecodeFaceDds` carregam a cabeça pronta e o rosto sem alocar. `SqliteReader` é o leitor SQLite mínimo, só leitura, que o banco usa. `PartLibrary` lê as peças do app extraídas por `tools/zeeboid_extract.py` (corpos animados, peças da cabeça, uniformes) e compõe o rosto.
+
 **Scripting.** `LuaVM` embute Lua 5.4 com `LUA_32BITS`, limite de memória de 2 MiB (`kDefaultLuaMemoryLimit`) e sandbox que abre só `base`, `table`, `string`, `math`, `utf8` e `coroutine`. O contrato do script é opcional: `init`, `update(dt)` e `draw`.
 
 ## ABI C99
@@ -76,8 +79,8 @@ A tabela abaixo é o índice por domínio. A coluna "Capítulo" aponta para o gu
 A ABI expõe a mesma funcionalidade em C puro, com handles opacos, e é a base dos bindings. O verificador reporta o estado atual:
 
 ```text
-[ZSDK BINDINGS CHECK OK] 8 subsystems, 13 enums 1:1 parity, 302 C ABI functions,
-297/302 Lua, 301/302 Rust-sys, 300/302 Rust-safe, 256/273 C++ methods bridged.
+[ZSDK BINDINGS CHECK OK] 9 subsystems, 14 enums 1:1 parity, 328 C ABI functions,
+323/328 Lua, 327/328 Rust-sys, 326/328 Rust-safe, 256/273 C++ methods bridged.
 ```
 
 | Header | Cobre |
@@ -89,6 +92,7 @@ A ABI expõe a mesma funcionalidade em C puro, com handles opacos, e é a base d
 | `c/zsdk_c_audio.h` | engine, stream, efeitos, mixer PCM |
 | `c/zsdk_c_net.h` | socket, HTTP, rede, bluetooth |
 | `c/zsdk_c_security.h` | hash, HMAC, random, RSA, licença |
+| `c/zsdk_c_zeeboid.h` | Zeeboids do console: banco, cabeça pronta, rosto, peças extraídas do app |
 | `c/zsdk_c_log.h` | log e sinks |
 | `c/zsdk_c_app.h` | ciclo de vida de app em C puro |
 | `c/zsdk_c_types.h` | tipos, handles e enums compartilhados |
