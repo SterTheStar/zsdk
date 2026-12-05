@@ -394,7 +394,7 @@ Os saves do script usam a versão `0x4C554131` (`'LUA1'`) no cabeçalho do `Save
 | :--- | :--- | :--- |
 | `zsdk.log` | `info`, `warn`, `error`, `write` | `zsdk.log.info("TAG", "msg")` |
 | `zsdk.core` | Tempo, memória, bateria, idioma, overlay, FPS, quit | `zsdk.core.set_fps_cap(30)` |
-| `zsdk.input` | `new`, `new_kbm`, `new_vkbd`, métodos por dois-pontos e constantes `BTN_*` | `input:is_down(0, inp.BTN_ACTION1)` |
+| `zsdk.input` | `new`, `new_kbm`, `new_vkbd`, métodos por dois-pontos e constantes `BTN_*` e `KIND_*` | `input:is_down(0, inp.BTN_ACTION1)`, `input:controller_kind(0) == inp.KIND_BOOMERANG` |
 | `zsdk.graphics` | `new_gl`, `new_texture`, `new_mesh`, `new_sprite_batch`, `new_frustum` e as funções de estado e desenho | `batch:draw_rect(...)`, `gfx.draw_text_2d(...)` |
 | `zsdk.fs` | `new_fs`, `new_storage`, `new_savegame`, `new_ram_cache` | `saveMgr:save_slot(0, blob, 2)` |
 | `zsdk.audio` | `new`, `new_pcm_mixer`, `new_media`, `new_sfx` e métodos de música, efeito e voz | `local music = zsdk.audio.new()` |

@@ -131,13 +131,20 @@ bool Send(Device& d, const unsigned char* bytes, size_t n) {
     OVERLAPPED ov;
     memset(&ov, 0, sizeof(ov));
     ov.hEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-    DWORD written = 0;
-    BOOL ok = WriteFile(d.handle, buf, static_cast<DWORD>(len), nullptr, &ov);
-    if (!ok && GetLastError() == ERROR_IO_PENDING) {
-        ok = (WaitForSingleObject(ov.hEvent, 500) == WAIT_OBJECT_0) &&
-             GetOverlappedResult(d.handle, &ov, &written, FALSE);
+    BOOL ok = FALSE;
+    if (ov.hEvent != nullptr) {
+        DWORD written = 0;
+        ok = WriteFile(d.handle, buf, static_cast<DWORD>(len), nullptr, &ov);
+        if (!ok && GetLastError() == ERROR_IO_PENDING) {
+            if (WaitForSingleObject(ov.hEvent, 500) != WAIT_OBJECT_0) {
+                /* Timed out: cancel, and wait for the write to really end before buf and ov go out of
+                 * scope. If it finished before the cancel took effect, GetOverlappedResult reports success. */
+                CancelIoEx(d.handle, &ov);
+            }
+            ok = GetOverlappedResult(d.handle, &ov, &written, TRUE);
+        }
+        CloseHandle(ov.hEvent);
     }
-    CloseHandle(ov.hEvent);
     if (!ok) {
         /* Some Bluetooth stacks only accept the control channel. */
         ok = HidD_SetOutputReport(d.handle, buf, static_cast<ULONG>(len));
