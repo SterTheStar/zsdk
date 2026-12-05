@@ -166,12 +166,16 @@ uint32_t SqliteReader::FindTable(const char* name) const {
     return ctx.root;
 }
 
-bool SqliteReader::Scan(uint32_t rootPage, SqliteRowFn fn, void* userData) const {
-    if (!m_data || !fn) return true;
-    return ScanPage(rootPage, fn, userData, 0u);
+bool SqliteReader::Scan(uint32_t rootPage, SqliteRowFn fn, void* userData, uint32_t* outSkipped) const {
+    uint32_t skipped = 0u;
+    bool done = true;
+    if (m_data && fn) done = ScanPage(rootPage, fn, userData, 0u, skipped);
+    if (outSkipped) *outSkipped = skipped;
+    return done;
 }
 
-bool SqliteReader::ScanPage(uint32_t n, SqliteRowFn fn, void* userData, uint32_t depth) const {
+bool SqliteReader::ScanPage(uint32_t n, SqliteRowFn fn, void* userData, uint32_t depth,
+                            uint32_t& skipped) const {
     if (n == 0u || depth > kMaxDepth) return true;
     const uint64_t off = static_cast<uint64_t>(n - 1u) * m_pageSize;
     if (off + m_pageSize > m_size) return true;
@@ -187,9 +191,9 @@ bool SqliteReader::ScanPage(uint32_t n, SqliteRowFn fn, void* userData, uint32_t
         for (uint32_t i = 0u; i < cells; ++i) {
             const uint32_t c = U16Be(p + h + 12u + 2u * i);
             if (c + 4u > ps) return true;
-            if (!ScanPage(U32Be(p + c), fn, userData, depth + 1u)) return false;
+            if (!ScanPage(U32Be(p + c), fn, userData, depth + 1u, skipped)) return false;
         }
-        return ScanPage(U32Be(p + h + 8u), fn, userData, depth + 1u);
+        return ScanPage(U32Be(p + h + 8u), fn, userData, depth + 1u, skipped);
     }
     if (kind == 0x0du) {
         // Leaf table page: payload size, rowid, payload.
@@ -199,18 +203,18 @@ bool SqliteReader::ScanPage(uint32_t n, SqliteRowFn fn, void* userData, uint32_t
             const uint32_t c = U16Be(p + h + 8u + 2u * i);
             uint64_t len = 0u, rowid = 0u;
             const uint32_t a = Varint(p, ps, c, len);
-            if (a == 0u) continue;
+            if (a == 0u) { ++skipped; continue; }
             const uint32_t b = Varint(p, ps, c + a, rowid);
-            if (b == 0u) continue;
-            if (len > maxLocal) continue; // overflow pages: not supported
+            if (b == 0u) { ++skipped; continue; }
+            if (len > maxLocal) { ++skipped; continue; } // overflow pages: not supported
             const uint32_t start = c + a + b;
-            if (start + len > ps) continue;
+            if (start + len > ps) { ++skipped; continue; }
             SqliteRecord r;
             r.m_body = p + start;
             r.m_size = static_cast<uint32_t>(len);
             r.m_rowId = static_cast<int64_t>(rowid);
             uint64_t hl = 0u;
-            if (Varint(r.m_body, r.m_size, 0u, hl) == 0u || hl > len) continue;
+            if (Varint(r.m_body, r.m_size, 0u, hl) == 0u || hl > len) { ++skipped; continue; }
             r.m_headerLen = static_cast<uint32_t>(hl);
             if (!fn(r, userData)) return false;
         }
