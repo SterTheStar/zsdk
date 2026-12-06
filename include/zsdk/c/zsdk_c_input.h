@@ -65,6 +65,10 @@ ZSDK_C_API int           zsdk_kbm_has_mouse(const zsdk_kbm_t* kbm);
 
 ZSDK_C_API uint32_t      zsdk_input_hold_duration_ms(const zsdk_input_t* input, uint8_t player, zsdk_button_t btn);
 ZSDK_C_API int           zsdk_input_is_combo_triggered(const zsdk_input_t* input, uint8_t player, uint32_t combo_mask);
+/* Controller kind of a player (zsdk::input::ControllerKind): 0 none, 1 standard (Z-Pad, keyboard,
+ * XInput), 2 Boomerang (on Windows: a Wii Remote), 3 PlayStation, 4 generic HID. */
+ZSDK_C_API uint8_t       zsdk_input_controller_kind(const zsdk_input_t* input, uint8_t player);
+/* Motion sensors; returns 1 when the controller has them. Boomerang: acceleration in g. */
 ZSDK_C_API int           zsdk_input_motion(const zsdk_input_t* input, uint8_t player,
                                            float* out_ax, float* out_ay, float* out_az,
                                            float* out_gx, float* out_gy, float* out_gz);

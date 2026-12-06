@@ -44,6 +44,8 @@ impl FileSystem {
         }
         Ok(Self { raw })
     }
+    /// Raw handle, for the C ABI functions that take a `zsdk_fs_t` (e.g. `zeeboid`).
+    pub fn as_raw(&mut self) -> *mut zsdk_fs_t { self.raw }
     pub fn exists(&self, path: &CStr) -> bool { unsafe { zsdk_fs_exists(self.raw, path.as_ptr()) != 0 } }
     pub fn remove(&mut self, path: &CStr) -> Result<()> { check(unsafe { zsdk_fs_remove(self.raw, path.as_ptr()) }) }
     pub fn mkdir(&mut self, path: &CStr) -> Result<()> { check(unsafe { zsdk_fs_mkdir(self.raw, path.as_ptr()) }) }

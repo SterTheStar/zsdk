@@ -6,7 +6,7 @@ A ABI C99 é a única superfície pública da SDK que sobrevive a uma mudança d
 
 | Camada | Onde vive | Papel |
 | :--- | :--- | :--- |
-| contrato | `include/zsdk/c/*.h` | 302 funções declaradas com `ZSDK_C_API`, 13 enumerações espelhadas |
+| contrato | `include/zsdk/c/*.h` | 328 funções declaradas com `ZSDK_C_API`, 14 enumerações espelhadas |
 | ponte | `src/c/*.cpp` | implementa cada função em `extern "C"` chamando o núcleo C++ |
 | host | `src/c/host/zsdk_c_host.cpp` | transforma os cinco callbacks de app em um `IAppDelegate` |
 | Lua | `bindings/lua/` | módulo `zsdk` com uma tabela por subsistema |
@@ -64,7 +64,8 @@ As contagens abaixo saíram dos headers, com `ZSDK_C_API` como marcador de decla
 | `zsdk_c_fs.h` | 50 | 50 | 50 |
 | `zsdk_c_net.h` | 25 | 22 | 25 |
 | `zsdk_c_security.h` | 6 | 6 | 6 |
-| total | 302 | 297 | 301 |
+| `zsdk_c_zeeboid.h` | 26 | 26 | 26 |
+| total | 328 | 323 | 327 |
 
 Cada header se divide por classe, e a soma fecha com a tabela acima. `zsdk_c_graphics.h` concentra 17 funções de `GLContext`, 16 de `Texture`, 8 de `MeshBuffer`, 64 de `Renderer` (estado, matriz e desenho), 11 de `SpriteBatch2D` e 6 de `Frustum`. `zsdk_c_fs.h` cobre 12 de `FileSystem` e enumeração de diretório, 8 de `File`, 7 de `LocalStorage`, 16 de `SaveGameManager` e 7 de `RamCache`. `zsdk_c_audio.h` divide 11 funções em `AudioEngine`, 14 em `PcmMixer`, 13 em `MediaStream` e 8 em `SoundEffect`. `zsdk_c_net.h` traz 9 de `NetworkManager`, DNS e cancelamento, 8 de `HttpClient` e 8 de `Socket`. `zsdk_c_input.h` tem 16 de `InputManager`, 10 de `KeyboardMouseManager` e 10 de `VirtualKeyboard`.
 
@@ -85,6 +86,7 @@ Cada header se divide por classe, e a soma fecha com a tabela acima. `zsdk_c_gra
 | `zsdk_net_state_t` | `zsdk::net::NetworkState` | `ZsdkNetState` | `zsdk_c_net.h` |
 | `zsdk_socket_proto_t` | `zsdk::net::SocketProtocol` | `ZsdkSocketProto` | `zsdk_c_net.h` |
 | `zsdk_hash_algo_t` | `zsdk::security::HashAlgorithm` | `ZsdkHashAlgo` | `zsdk_c_security.h` |
+| `zsdk_zeeboid_part_kind_t` | `zsdk::zeeboid::PartKind` | `ZsdkZeeboidPart` | `zsdk_c_zeeboid.h` |
 
 `zsdk::input::GamepadButton` não tem o sentinela `Count` que existe em `zsdk_button_t` e em `ZsdkButton`; o verificador remove o último item dos dois lados nesse caso, e é a única exceção de contagem.
 
@@ -93,7 +95,7 @@ Cada header se divide por classe, e a soma fecha com a tabela acima. `zsdk_c_gra
 `python tools/check_bindings.py` faz seis verificações e imprime uma linha de resumo. A saída real na árvore atual é:
 
 ```text
-[ZSDK BINDINGS CHECK OK] 8 subsystems, 13 enums 1:1 parity, 302 C ABI functions, 297/302 Lua, 301/302 Rust-sys, 300/302 Rust-safe, 256/273 C++ methods bridged.
+[ZSDK BINDINGS CHECK OK] 9 subsystems, 14 enums 1:1 parity, 328 C ABI functions, 323/328 Lua, 327/328 Rust-sys, 326/328 Rust-safe, 256/273 C++ methods bridged.
 ```
 
 As verificações são estruturais: para cada subsistema de `include/zsdk/<nome>` ele exige header `zsdk_c_<nome>.h` incluído no guarda-chuva, implementação `src/c/zsdk_c_<nome>.cpp` listada no `CMakeLists.txt`, arquivo `zsdk_lua_<nome>.c` com `luaopen_zsdk_<nome>` registrado no loader e listado no CMake do binding, módulo em `zsdk-sys` e módulo em `zsdk`. Depois compara enumeração por enumeração entre C++, C e Rust, exige que cada `ZSDK_C_API` declarada tenha definição em `src/c`, e exige que o nome de cada função apareça no código Lua e no Rust.
@@ -125,7 +127,7 @@ end
 
 O `zsdk_platform_context` é uma `lightuserdata` que o host publica como global; é o mesmo `IShell*` que o C chama de `platform_ctx`. O modo `2` é `ZSDK_FILE_CREATE`. Falha de `open` devolve `nil` mais o código, e o `__gc` do userdata garante o `destroy` se você esquecer o `close`.
 
-O módulo se registra com `luaL_requiref(L, "zsdk", luaopen_zsdk, 1)`, e `luaopen_zsdk` monta uma tabela com oito campos, um por subsistema, chamando `luaopen_zsdk_<nome>` para cada. O header [bindings/lua/include/zsdk_lua.h](../bindings/lua/include/zsdk_lua.h) declara também `zsdk_lua_push_input_view`, que empurra um `InputManager` existente como userdata sem dono, usada pelo host para entregar ao script o mesmo input do frame.
+O módulo se registra com `luaL_requiref(L, "zsdk", luaopen_zsdk, 1)`, e `luaopen_zsdk` monta uma tabela com nove campos, um por subsistema, chamando `luaopen_zsdk_<nome>` para cada. O header [bindings/lua/include/zsdk_lua.h](../bindings/lua/include/zsdk_lua.h) declara também `zsdk_lua_push_input_view`, que empurra um `InputManager` existente como userdata sem dono, usada pelo host para entregar ao script o mesmo input do frame.
 
 ## Binding Rust
 

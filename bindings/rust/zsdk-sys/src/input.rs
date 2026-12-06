@@ -45,6 +45,8 @@ extern "C" {
     pub fn zsdk_input_set_rumble(input: *mut zsdk_input_t, player: u8, left_motor: u16, right_motor: u16) -> zsdk_result_t;
     pub fn zsdk_input_hold_duration_ms(input: *const zsdk_input_t, player: u8, btn: zsdk_button_t) -> u32;
     pub fn zsdk_input_is_combo_triggered(input: *const zsdk_input_t, player: u8, combo_mask: u32) -> c_int;
+    /// 0 nenhum, 1 padrao (Z-Pad/teclado/XInput), 2 Boomerang (no Windows: Wii Remote), 3 PlayStation, 4 HID generico.
+    pub fn zsdk_input_controller_kind(input: *const zsdk_input_t, player: u8) -> u8;
     pub fn zsdk_input_motion(input: *const zsdk_input_t, player: u8, out_ax: *mut f32, out_ay: *mut f32, out_az: *mut f32, out_gx: *mut f32, out_gy: *mut f32, out_gz: *mut f32) -> c_int;
 
     pub fn zsdk_kbm_create() -> *mut zsdk_kbm_t;

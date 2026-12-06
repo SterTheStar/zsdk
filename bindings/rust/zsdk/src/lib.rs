@@ -19,3 +19,4 @@ pub mod graphics;
 pub mod fs;
 pub mod net;
 pub mod security;
+pub mod zeeboid;

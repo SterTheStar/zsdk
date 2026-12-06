@@ -205,6 +205,11 @@ int zsdk_input_is_combo_triggered(const zsdk_input_t* input, uint8_t player, uin
     return (input && input->mgr.GetGamepad(player).IsComboJustTriggered(combo_mask)) ? 1 : 0;
 }
 
+uint8_t zsdk_input_controller_kind(const zsdk_input_t* input, uint8_t player) {
+    if (!input) return 0;
+    return static_cast<uint8_t>(input->mgr.GetGamepad(player).GetKind());
+}
+
 int zsdk_input_motion(const zsdk_input_t* input, uint8_t player,
                       float* out_ax, float* out_ay, float* out_az,
                       float* out_gx, float* out_gy, float* out_gz) {
