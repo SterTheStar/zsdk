@@ -445,7 +445,7 @@ void Renderer::DrawTextureOES(const Texture& tex, int32_t srcX, int32_t srcY,
                               int32_t srcW, int32_t srcH,
                               float dstX, float dstY, float dstZ,
                               float dstW, float dstH) {
-    if (!tex.IsValid()) {
+    if (!tex.IsValid() || srcW <= 0 || srcH <= 0) {
         return;
     }
 #if ZSDK_PLATFORM_ZEEBO
@@ -483,8 +483,8 @@ void Renderer::DrawTextureOES(const Texture& tex, int32_t srcX, int32_t srcY,
     const float th = (tex.GetHeight() > 0u) ? static_cast<float>(tex.GetHeight()) : 1.0f;
     const float u0 = static_cast<float>(srcX) / tw;
     const float v0 = static_cast<float>(srcY) / th;
-    const float u1 = static_cast<float>(srcX + srcW) / tw;
-    const float v1 = static_cast<float>(srcY + srcH) / th;
+    const float u1 = static_cast<float>(static_cast<int64_t>(srcX) + srcW) / tw;
+    const float v1 = static_cast<float>(static_cast<int64_t>(srcY) + srcH) / th;
     DrawTexturedQuad2D(tex, dstX, dstY, dstW, dstH, u0, v0, u1, v1);
 }
 
