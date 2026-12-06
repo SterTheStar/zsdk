@@ -23,7 +23,7 @@ O ZSDK embarca Lua 5.4.7 para que a lógica do jogo possa ser escrita, ajustada 
 
 O `LuaVM` é um host fechado. Ele chama `lua_newstate` com um alocador próprio que conta bytes e respeita um teto, abre um conjunto fixo de bibliotecas, remove o que dá acesso a disco e registra as tabelas `gfx`, `input`, `save` e `app`. O jogo entrega um batch 2D e um `SaveGameManager`, carrega um script e chama `update` e `draw` por quadro.
 
-O `zsdk_lua` é o oposto: um binding aberto, escrito em C99 sobre a ABI, que publica oito módulos para qualquer `lua_State`. Ele não cria estado, não limita memória e não remove bibliotecas. Quem chama é o host, e o host do ZSDK (`zsdk_lua_host.cpp`) cria o estado com `luaL_openlibs`, registra `luaopen_zsdk` e dirige três funções globais: `zsdk_on_init`, `zsdk_on_update` e `zsdk_on_render`.
+O `zsdk_lua` é o oposto: um binding aberto, escrito em C99 sobre a ABI, que publica nove módulos para qualquer `lua_State`. Ele não cria estado, não limita memória e não remove bibliotecas. Quem chama é o host, e o host do ZSDK (`zsdk_lua_host.cpp`) cria o estado com `luaL_openlibs`, registra `luaopen_zsdk` e dirige três funções globais: `zsdk_on_init`, `zsdk_on_update` e `zsdk_on_render`.
 
 A diferença importa na hora de escolher. Um jogo com engine em C++ e mods em Lua usa `LuaVM`, porque a superfície exposta é pequena e o teto de memória protege o heap de 32 MB. Um protótipo inteiro em Lua usa `zsdk_add_lua_app`, porque o binding dá acesso a malhas, texturas, áudio e rede, coisas que o `LuaVM` não expõe.
 

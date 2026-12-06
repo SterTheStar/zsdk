@@ -32,3 +32,8 @@ Thumbs.db
 udata/
 *.sav
 __pycache__/
+
+# Zeeboids: parts extracted by tools/zeeboid_extract.py and copies of
+# fs:/zeeboiddata (Tectoy and user content, never commit)
+/zeeboid/
+/zeeboiddata/

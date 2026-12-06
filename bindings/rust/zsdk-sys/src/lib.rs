@@ -10,6 +10,7 @@ pub mod graphics;
 pub mod fs;
 pub mod net;
 pub mod security;
+pub mod zeeboid;
 
 pub use types::*;
 pub use log::*;
@@ -20,3 +21,4 @@ pub use graphics::*;
 pub use fs::*;
 pub use net::*;
 pub use security::*;
+pub use zeeboid::*;
