@@ -16,7 +16,7 @@ A ABI C99 é a única superfície pública da SDK que sobrevive a uma mudança d
 
 ## Pré-requisitos
 
-O binding Lua precisa dos headers de Lua: o CMake usa `third_party/lua` quando `ZSDK_ENABLE_LUA_VM` está ligado, e `ZSDK_LUA_INCLUDE_DIR` serve para apontar uma instalação externa. O binding Rust precisa de `cargo` e, para o alvo de console, da toolchain `armv5te-unknown-linux-gnueabi`. O verificador precisa de Python 3 e roda sem argumentos a partir da raiz do repositório.
+O binding Lua precisa dos headers de Lua: o CMake usa `third_party/lua` quando `ZSDK_ENABLE_LUA_VM` está ligado, e `ZSDK_LUA_INCLUDE_DIR` serve para apontar uma instalação externa. O binding Rust precisa de `cargo` e, para o alvo de console, da toolchain `armv5te-none-eabi` (com o componente `rust-src` para o `-Zbuild-std`). O verificador precisa de Python 3 e roda sem argumentos a partir da raiz do repositório.
 
 ## Conceitos
 
