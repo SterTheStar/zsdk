@@ -9,6 +9,7 @@ pub use zsdk_sys::{
     ZsdkTexFilter as TexFilter,
     ZsdkTexFormat as TexFormat,
     ZsdkTexWrap as TexWrap,
+    ZsdkPalettedFormat as PalettedFormat,
     zsdk_gl_config_t as GLContextConfig,
 };
 
@@ -45,6 +46,15 @@ impl GLContext {
     pub fn set_surface_scale(&mut self, src: [i32; 4], dst: [i32; 4], enable: bool) -> Result<()> {
         check(unsafe { zsdk_gl_set_surface_scale(self.raw, src[0], src[1], src[2], src[3], dst[0], dst[1], dst[2], dst[3], enable as i32) })
     }
+    pub fn set_surface_transparency(&mut self, enable: bool, alpha: u8) -> Result<()> {
+        check(unsafe { zsdk_gl_set_surface_transparency(self.raw, enable as i32, alpha) })
+    }
+    pub fn set_surface_color_key(&mut self, enable: bool, r: u8, g: u8, b: u8) -> Result<()> {
+        check(unsafe { zsdk_gl_set_surface_color_key(self.raw, enable as i32, r, g, b) })
+    }
+    pub fn set_surface_overlay(&mut self, enable: bool) -> Result<()> {
+        check(unsafe { zsdk_gl_set_surface_overlay(self.raw, enable as i32) })
+    }
 }
 impl Drop for GLContext {
     fn drop(&mut self) {
@@ -63,6 +73,9 @@ impl Texture {
     }
     pub fn create_from_atitc(&mut self, bytes: &[u8], filter: TexFilter) -> Result<()> {
         check(unsafe { zsdk_texture_create_from_atitc(self.raw, bytes.as_ptr() as *const _, bytes.len() as u32, filter) })
+    }
+    pub fn create_from_paletted(&mut self, w: u16, h: u16, fmt: PalettedFormat, data: &[u8], filter: TexFilter) -> Result<()> {
+        check(unsafe { zsdk_texture_create_from_paletted(self.raw, w, h, fmt, data.len() as u32, data.as_ptr() as *const _, filter) })
     }
     pub fn update_sub_image(&mut self, x: u16, y: u16, w: u16, h: u16, pixels: *const c_void) -> Result<()> {
         check(unsafe { zsdk_texture_update_sub_image(self.raw, x, y, w, h, pixels) })
@@ -147,6 +160,9 @@ pub mod renderer {
     #[inline] pub fn draw_text_2d(x: f32, y: f32, scale: f32, text: &CStr, rgba: [u8; 4]) { unsafe { zsdk_render_draw_text_2d(x, y, scale, text.as_ptr(), rgba[0], rgba[1], rgba[2], rgba[3]); } }
     #[inline] pub fn draw_textured_quad_2d(tex: &Texture, x: f32, y: f32, w: f32, h: f32, uv: [f32; 4], rgba: [u8; 4]) {
         unsafe { zsdk_render_draw_textured_quad_2d(tex.as_raw(), x, y, w, h, uv[0], uv[1], uv[2], uv[3], rgba[0], rgba[1], rgba[2], rgba[3]); }
+    }
+    #[inline] pub fn draw_texture_oes(tex: &Texture, src_x: i32, src_y: i32, src_w: i32, src_h: i32, dst_x: f32, dst_y: f32, dst_z: f32, dst_w: f32, dst_h: f32) {
+        unsafe { zsdk_render_draw_texture_oes(tex.as_raw(), src_x, src_y, src_w, src_h, dst_x, dst_y, dst_z, dst_w, dst_h); }
     }
     #[inline] pub fn set_fog(enabled: bool) { unsafe { zsdk_render_set_fog(enabled as i32); } }
     #[inline] pub fn configure_fog(mode: u8, rgba: [u8; 4], start_z: f32, end_z: f32, density: f32) {

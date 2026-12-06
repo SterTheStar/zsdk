@@ -10,6 +10,12 @@
 #include "zsdk/debug/embedded_font.hpp"
 #include "zsdk/debug/memory_tracker.hpp"
 #include "gl_platform.hpp"
+#if ZSDK_PLATFORM_ZEEBO
+    #include "EGL_1x.h"
+    #include "AEEEGL10.h"
+    #include "AEEGLES11Ext.h"
+    extern "C" IEGL10* EGL_GetQEGLInterfacePtr(void);
+#endif
 #include <math.h>
 
 #if defined(__has_include)
@@ -433,6 +439,53 @@ void Renderer::DrawBillboard3D(const Texture& tex, const Vec3& worldPos,
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     debug::DebugOverlay::RecordDrawCall(4u);
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+}
+
+void Renderer::DrawTextureOES(const Texture& tex, int32_t srcX, int32_t srcY,
+                              int32_t srcW, int32_t srcH,
+                              float dstX, float dstY, float dstZ,
+                              float dstW, float dstH) {
+    if (!tex.IsValid()) {
+        return;
+    }
+#if ZSDK_PLATFORM_ZEEBO
+    static bool s_probed = false;
+    static IGLES11Ext* s_ext = nullptr;
+    if (!s_probed) {
+        s_probed = true;
+        IEGL10* iegl = EGL_GetQEGLInterfacePtr();
+        if (iegl) {
+            IEGL10_QueryInterface(iegl, AEEIID_GLES11EXT, reinterpret_cast<void**>(&s_ext));
+        }
+    }
+    if (s_ext) {
+        SetTexture2DEnabled(true);
+        tex.Bind(0u);
+        const GLfloat crop[4] = {
+            static_cast<GLfloat>(srcX),
+            static_cast<GLfloat>(srcY),
+            static_cast<GLfloat>(srcW),
+            static_cast<GLfloat>(srcH)
+        };
+        glTexParameterfv(GL_TEXTURE_2D, 0x8B9Du /* GL_TEXTURE_CROP_RECT_OES */, crop);
+        IGLES11EXT_DrawTexfOES(s_ext, static_cast<AEEGLfloat>(dstX),
+                               static_cast<AEEGLfloat>(dstY),
+                               static_cast<AEEGLfloat>(dstZ),
+                               static_cast<AEEGLfloat>(dstW),
+                               static_cast<AEEGLfloat>(dstH));
+        debug::DebugOverlay::RecordDrawCall(4u);
+        return;
+    }
+#else
+    ZSDK_UNUSED(dstZ);
+#endif
+    const float tw = (tex.GetWidth() > 0u) ? static_cast<float>(tex.GetWidth()) : 1.0f;
+    const float th = (tex.GetHeight() > 0u) ? static_cast<float>(tex.GetHeight()) : 1.0f;
+    const float u0 = static_cast<float>(srcX) / tw;
+    const float v0 = static_cast<float>(srcY) / th;
+    const float u1 = static_cast<float>(srcX + srcW) / tw;
+    const float v1 = static_cast<float>(srcY + srcH) / th;
+    DrawTexturedQuad2D(tex, dstX, dstY, dstW, dstH, u0, v0, u1, v1);
 }
 
 void Renderer::DrawBlobShadow(const Vec3& groundPos, float radius, const Color& color) {

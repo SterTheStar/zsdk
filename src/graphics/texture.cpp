@@ -215,6 +215,39 @@ Result Texture::CreateFromAtitc(const void* fileData, uint32_t fileSize, Texture
     return r;
 }
 
+Result Texture::CreateFromPaletted(uint16_t width, uint16_t height,
+                                   PalettedFormat format,
+                                   uint32_t imageSize, const void* data,
+                                   TextureFilter filter) {
+    static const GLenum kPalettedGlFormats[] = {
+        0x8B90u, /* GL_PALETTE4_RGB8_OES */
+        0x8B91u, /* GL_PALETTE4_RGBA8_OES */
+        0x8B92u, /* GL_PALETTE4_R5_G6_B5_OES */
+        0x8B93u, /* GL_PALETTE4_RGBA4_OES */
+        0x8B94u, /* GL_PALETTE4_RGB5_A1_OES */
+        0x8B95u, /* GL_PALETTE8_RGB8_OES */
+        0x8B96u, /* GL_PALETTE8_RGBA8_OES */
+        0x8B97u, /* GL_PALETTE8_R5_G6_B5_OES */
+        0x8B98u, /* GL_PALETTE8_RGBA4_OES */
+        0x8B99u  /* GL_PALETTE8_RGB5_A1_OES */
+    };
+    const uint32_t idx = static_cast<uint32_t>(format);
+    if (idx >= static_cast<uint32_t>(sizeof(kPalettedGlFormats) / sizeof(kPalettedGlFormats[0]))) {
+        return Result::InvalidArg;
+    }
+    const Result r = CreateCompressed(width, height, kPalettedGlFormats[idx], imageSize, data, filter);
+    if (Succeeded(r)) {
+        const bool hasAlpha = (format == PalettedFormat::Palette4Rgba8 ||
+                               format == PalettedFormat::Palette4Rgba4 ||
+                               format == PalettedFormat::Palette4Rgb5A1 ||
+                               format == PalettedFormat::Palette8Rgba8 ||
+                               format == PalettedFormat::Palette8Rgba4 ||
+                               format == PalettedFormat::Palette8Rgb5A1);
+        m_format = hasAlpha ? TextureFormat::RGBA8888 : TextureFormat::RGB565;
+    }
+    return r;
+}
+
 Result Texture::UpdateSubImage(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
                                const void* pixelData) {
     if (m_glId == 0u) {
@@ -280,12 +313,21 @@ Result Texture::GenerateMipmaps(TextureFilter filter) {
     return (glGetError() == GL_NO_ERROR) ? Result::Ok : Result::GraphicsError;
 }
 
+static GLint ToGlWrap(TextureWrap wrap) {
+    switch (wrap) {
+        case TextureWrap::Repeat:         return GL_REPEAT;
+        case TextureWrap::MirroredRepeat: return 0x8370; /* GL_MIRRORED_REPEAT */
+        case TextureWrap::ClampToEdge:
+        default:                          return GL_CLAMP_TO_EDGE;
+    }
+}
+
 Result Texture::SetWrap(TextureWrap wrapS, TextureWrap wrapT) {
     if (m_glId == 0u) {
         return Result::NotInitialized;
     }
-    const GLint glS = (wrapS == TextureWrap::Repeat) ? GL_REPEAT : GL_CLAMP_TO_EDGE;
-    const GLint glT = (wrapT == TextureWrap::Repeat) ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+    const GLint glS = ToGlWrap(wrapS);
+    const GLint glT = ToGlWrap(wrapT);
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(m_glId));
     SetTexParam2D(GL_TEXTURE_WRAP_S, glS);
     SetTexParam2D(GL_TEXTURE_WRAP_T, glT);

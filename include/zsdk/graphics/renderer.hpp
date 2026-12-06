@@ -131,6 +131,15 @@ public:
                                    float u0 = 0.0f, float v0 = 0.0f, float u1 = 1.0f, float v1 = 1.0f,
                                    const Color& tint = Color::Rgba(255, 255, 255, 255));
 
+    /**
+     * @brief Fast 2D screen-space sprite blit using GL_OES_draw_texture on Zeebo
+     *        (falls back to DrawTexturedQuad2D when unavailable).
+     */
+    static void DrawTextureOES(const Texture& tex, int32_t srcX, int32_t srcY,
+                               int32_t srcW, int32_t srcH,
+                               float dstX, float dstY, float dstZ,
+                               float dstW, float dstH);
+
     /* 3D Billboards, Blob Shadows & Shared 8 KB Font Atlas */
     static void DrawBillboard3D(const Texture& tex, const Vec3& worldPos,
                                 float width, float height,
