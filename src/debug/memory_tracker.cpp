@@ -5,7 +5,9 @@
 
 #include "zsdk/debug/memory_tracker.hpp"
 
-#include <atomic>
+#if !defined(__GNUC__) && !defined(__clang__)
+    #include <atomic>
+#endif
 #include <new>
 #include <string.h>
 
@@ -34,10 +36,30 @@ struct alignas(max_align_t) AllocHeader {
 };
 
 // A tracker lock must never allocate: global allocators can call it before main.
+// Avoid std::atomic on GCC/Clang targets: the Zeebo toolchain ships no
+// libatomic, and at -O0 (the default CMake build type) atomic exchange would
+// become an undefined __atomic_exchange_4 reference. The legacy __sync
+// builtins expand inline on those targets instead.
+#if defined(_MSC_VER)
 std::atomic<uint32_t> g_lock{0};
+
+void LockSnapshot() { while (g_lock.exchange(1, std::memory_order_acquire)) {} }
+void UnlockSnapshot() { g_lock.store(0, std::memory_order_release); }
+#elif defined(__GNUC__) || defined(__clang__)
+uint32_t g_lock = 0;
+
+void LockSnapshot() { while (__sync_lock_test_and_set(&g_lock, 1u)) {} }
+void UnlockSnapshot() { __sync_lock_release(&g_lock); }
+#else
+std::atomic<uint32_t> g_lock{0};
+
+void LockSnapshot() { while (g_lock.exchange(1, std::memory_order_acquire)) {} }
+void UnlockSnapshot() { g_lock.store(0, std::memory_order_release); }
+#endif
+
 struct SnapshotLock {
-    SnapshotLock() { while (g_lock.exchange(1, std::memory_order_acquire)) {} }
-    ~SnapshotLock() { g_lock.store(0, std::memory_order_release); }
+    SnapshotLock() { LockSnapshot(); }
+    ~SnapshotLock() { UnlockSnapshot(); }
 };
 
 #if !ZSDK_ENABLE_MEMORY_TRACKING
