@@ -21,6 +21,11 @@ set(ZSDK_ROOT_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
 # Compile replacements into the executable so a static archive cannot hide them.
 function(zsdk_enable_tracked_cpp_heap TARGET_NAME)
     target_sources(${TARGET_NAME} PRIVATE "${ZSDK_ROOT_DIR}/src/debug/tracked_new.cpp")
+    if(ZSDK_BUILD_ZEEBO)
+        # Replace the BREW CRT allocator (mod_malloc.c) so libc allocations from
+        # every app TU (C, C++ and Rust) are accounted by the tracker.
+        target_sources(${TARGET_NAME} PRIVATE "${ZSDK_ROOT_DIR}/src/debug/tracked_malloc.cpp")
+    endif()
 endfunction()
 
 function(zsdk_add_brew_app TARGET_NAME)
@@ -36,8 +41,11 @@ function(zsdk_add_brew_app TARGET_NAME)
             "${ZSDK_ROOT_DIR}/third_party/brew_crt/EGL_1x.c"
             "${ZSDK_ROOT_DIR}/third_party/brew_crt/GLES_1x.c"
             "${ZSDK_ROOT_DIR}/third_party/brew_crt/glibc_stubs.c"
-            "${ZSDK_ROOT_DIR}/third_party/brew_crt/mod_malloc.c"
         )
+
+        if(NOT ZSDK_TRACK_APP_HEAP)
+            list(APPEND BREW_CRT_SOURCES "${ZSDK_ROOT_DIR}/third_party/brew_crt/mod_malloc.c")
+        endif()
 
         add_executable(${TARGET_NAME} ${ARG_SOURCES} ${BREW_CRT_SOURCES})
         set_target_properties(${TARGET_NAME} PROPERTIES
@@ -271,12 +279,21 @@ function(zsdk_add_rust_app TARGET_NAME)
         return()
     endif()
     if(ZSDK_BUILD_ZEEBO AND NOT ZSDK_RUST_TARGET)
-        set(ZSDK_RUST_TARGET "armv5te-unknown-linux-gnueabi")
+        set(ZSDK_RUST_TARGET "armv5te-none-eabi")
     endif()
 
     get_filename_component(_MANIFEST_ABS "${ARG_MANIFEST}" ABSOLUTE)
     get_filename_component(_CRATE_DIR "${_MANIFEST_ABS}" DIRECTORY)
     set(_CARGO_FEATURES "")
+    set(_CARGO_BUILD_STD "")
+    if(ZSDK_RUST_TARGET MATCHES "none-eabi$")
+        # armv5te-none-eabi has no prebuilt core: build core+alloc from source.
+        # The prebuilt linux-eabi core accesses statics via GOT_PREL relocations,
+        # which elf2mod rejects — that broke any app using the alloc crate and
+        # kept Rust heap allocations out of the module (and the debug panel).
+        # RUSTC_BOOTSTRAP=1 enables -Zbuild-std on stable; needs rust-src.
+        set(_CARGO_BUILD_STD -Zbuild-std=core,alloc)
+    endif()
     if(ZSDK_TRACK_APP_HEAP)
         set(_CARGO_FEATURES --features zsdk/tracked-heap)
     endif()
@@ -294,6 +311,9 @@ function(zsdk_add_rust_app TARGET_NAME)
 
     if(ZSDK_BUILD_ZEEBO)
         set(_CARGO_ENV ${CMAKE_COMMAND} -E env "RUSTFLAGS=-C relocation-model=static")
+        if(_CARGO_BUILD_STD)
+            list(APPEND _CARGO_ENV "RUSTC_BOOTSTRAP=1")
+        endif()
     else()
         set(_CARGO_ENV "")
     endif()
@@ -302,7 +322,7 @@ function(zsdk_add_rust_app TARGET_NAME)
         "${ZSDK_ROOT_DIR}/bindings/rust/zsdk/src/*.rs" "${ZSDK_ROOT_DIR}/bindings/rust/zsdk-sys/src/*.rs")
     add_custom_command(
         OUTPUT "${_RUST_LIB_PATH}"
-        COMMAND ${_CARGO_ENV} "${ZSDK_CARGO}" build --manifest-path "${_MANIFEST_ABS}" --release --target-dir "${_RUST_BUILD_DIR}" ${_CARGO_TARGET_FLAG} ${_CARGO_FEATURES}
+        COMMAND ${_CARGO_ENV} "${ZSDK_CARGO}" build --manifest-path "${_MANIFEST_ABS}" --release --target-dir "${_RUST_BUILD_DIR}" ${_CARGO_TARGET_FLAG} ${_CARGO_BUILD_STD} ${_CARGO_FEATURES}
         DEPENDS ${_RUST_SRCS} "${ZSDK_ROOT_DIR}/bindings/rust/zsdk/Cargo.toml"
         WORKING_DIRECTORY "${_CRATE_DIR}"
         COMMENT "Building Rust staticlib ${ARG_LIB_NAME}"

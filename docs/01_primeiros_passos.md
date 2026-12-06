@@ -332,7 +332,7 @@ pub unsafe extern "C" fn zsdk_c_app_swap() {}
 pub unsafe extern "C" fn zsdk_c_app_shutdown() {}
 ```
 
-Como não há `std` nem alocação dinâmica, o exemplo 04 guarda tudo em `static STATE: SyncCell<CubeState>`, um `UnsafeCell` embrulhado num tipo que declara `Sync`, seguro porque o host chama tudo na mesma thread. O `Cargo.toml` usa `crate-type = ["staticlib"]`, `panic = "abort"` nos dois perfis e depende de `zsdk` por caminho, em `../../bindings/rust/zsdk`. No Zeebo, a macro compila para `armv5te-unknown-linux-gnueabi` com `RUSTFLAGS=-C relocation-model=static`. Se o `cargo` não estiver no PATH, `zsdk_add_rust_app` retorna sem aviso e o exemplo 04 não é gerado.
+Como não há `std` nem alocação dinâmica, o exemplo 04 guarda tudo em `static STATE: SyncCell<CubeState>`, um `UnsafeCell` embrulhado num tipo que declara `Sync`, seguro porque o host chama tudo na mesma thread. O `Cargo.toml` usa `crate-type = ["staticlib"]`, `panic = "abort"` nos dois perfis e depende de `zsdk` por caminho, em `../../bindings/rust/zsdk`. No Zeebo, a macro compila para `armv5te-none-eabi` com `-Zbuild-std=core,alloc` (sem `core` pré-compilado para esse alvo; exige o componente `rust-src`) e `RUSTFLAGS=-C relocation-model=static`. Se o `cargo` não estiver no PATH, `zsdk_add_rust_app` retorna sem aviso e o exemplo 04 não é gerado.
 
 ## Etapa 7: para onde ir depois
 

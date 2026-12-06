@@ -41,7 +41,7 @@ O caminho padrão de `BREW_SDK_ROOT` no `CMakeLists.txt` aponta para a máquina 
 
 ### Opcionais
 
-Python 3 é necessário apenas para o alvo `zsdk_check_bindings` e para o teste `zsdk_bindings_parity`; sem ele, `ZSDK_ENABLE_TESTS` não registra a verificação. Rust exige `cargo` no `PATH` e, para o alvo de console, a toolchain `armv5te-unknown-linux-gnueabi` instalada por `rustup target add`. MSVC 2022 não é necessário para nada que esteja validado, como explica a seção de limites.
+Python 3 é necessário apenas para o alvo `zsdk_check_bindings` e para o teste `zsdk_bindings_parity`; sem ele, `ZSDK_ENABLE_TESTS` não registra a verificação. Rust exige `cargo` no `PATH` e, para o alvo de console, o build de `core`/`alloc` para `armv5te-none-eabi` a partir do fonte (`-Zbuild-std`, com `RUSTC_BOOTSTRAP=1` no estável e o componente `rust-src` instalado). MSVC 2022 não é necessário para nada que esteja validado, como explica a seção de limites.
 
 ## Conceitos
 
@@ -198,7 +198,7 @@ A "API" deste capítulo são as opções do CMake e os argumentos das macros. Tu
 | `ZSDK_ENABLE_TESTS` | `ON` | registra `zsdk_bindings_parity` e compila `tests/c_abi_smoke_test.c` como objeto C99 |
 | `BREW_SDK_ROOT` | caminho da máquina de origem | raiz do SDK BREW; precisa ser sobrescrito em qualquer outra máquina |
 | `ZSDK_LUA_INCLUDE_DIR` | vazio | força os headers de Lua de fora, em vez de usar `third_party/lua` |
-| `ZSDK_RUST_TARGET` | `armv5te-unknown-linux-gnueabi` no Zeebo | triple do `cargo build`; vazio usa o alvo do host |
+| `ZSDK_RUST_TARGET` | `armv5te-none-eabi` no Zeebo | triple do `cargo build`; vazio usa o alvo do host |
 
 ### Argumentos das macros
 

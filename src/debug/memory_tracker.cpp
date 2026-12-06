@@ -13,8 +13,9 @@
 
 #if ZSDK_PLATFORM_ZEEBO
     #include "AEEStdLib.h"
-    #define ZSDK_RAW_MALLOC(sz)      MALLOC(static_cast<uint32>(sz))
-    #define ZSDK_RAW_REALLOC(p, sz)  REALLOC((p), static_cast<uint32>(sz))
+    /* Match BREW's mod_malloc.c: ordinary libc heap blocks must not be zeroed. */
+    #define ZSDK_RAW_MALLOC(sz)      MALLOC(static_cast<uint32>(sz) | ALLOC_NO_ZMEM)
+    #define ZSDK_RAW_REALLOC(p, sz)  REALLOC((p), static_cast<uint32>(sz) | ALLOC_NO_ZMEM)
     #define ZSDK_RAW_FREE(p)         FREE(p)
 #else
     #include <stdlib.h>
@@ -154,7 +155,12 @@ bool MayBeOverAlignedAllocation(void* ptr) {
 
 size_t StorageSize(size_t size, size_t alignment) {
     const size_t overhead = sizeof(AllocHeader) + alignment - 1;
+#if ZSDK_PLATFORM_ZEEBO
+    /* The high size bit carries ALLOC_NO_ZMEM through MALLOC/REALLOC. */
+    const size_t limit = static_cast<size_t>(ALLOC_NO_ZMEM - 1u);
+#else
     const size_t limit = UINT32_MAX;
+#endif
     return overhead <= limit && size <= limit - overhead ? size + overhead : 0;
 }
 
