@@ -258,30 +258,47 @@ void* MemoryTracker::Realloc(MemorySubsystem subsystem, void* ptr, size_t newSiz
         }
     }
 #endif
-    auto* raw = reinterpret_cast<char*>(hdr) - old.offset;
-    void* resized = ZSDK_RAW_REALLOC(raw, storageSize);
-    if (!resized && newSize > old.size) return nullptr;
-    if (resized) {
-        hdr = HeaderFor(resized, old.alignment);
-        const size_t count = old.size < newSize ? old.size : newSize;
-        memmove(hdr + 1, static_cast<char*>(resized) + old.offset + sizeof(AllocHeader), count);
-        const size_t offset = reinterpret_cast<char*>(hdr) - static_cast<char*>(resized);
-        ::new (hdr) AllocHeader{static_cast<uint32_t>(newSize), old.alignment,
-                                static_cast<uint32_t>(offset), old.subsystem};
-#if !ZSDK_ENABLE_MEMORY_TRACKING
-        {
-            SnapshotLock lock;
-            UpdateOverAlignedAllocation(ptr, hdr + 1);
-        }
-#endif
-    } else {
-        // Lua requires shrinking an existing block to succeed even if realloc fails.
-        hdr->size = static_cast<uint32_t>(newSize);
+    if (newSize == old.size) {
+        return ptr;
     }
+
+    // Copy into a freshly allocated block instead of reallocating in place:
+    // after a shrink/move the preserved prefix is laid out from the old raw
+    // base, so the user bytes (which start after the old header) are not
+    // guaranteed to survive intact at their old offset. Allocating the new
+    // block first keeps the old block valid until the copy is complete and
+    // preserves realloc failure semantics (old block untouched on failure).
+    auto* raw = reinterpret_cast<char*>(hdr) - old.offset;
+    void* newRaw = ZSDK_RAW_MALLOC(storageSize);
+    if (!newRaw) {
+        if (newSize > old.size) return nullptr;
+        // Lua requires shrinking an existing block to succeed even if a
+        // smaller allocation cannot be obtained; keep the old block and
+        // record the smaller logical size.
+        hdr->size = static_cast<uint32_t>(newSize);
+#if ZSDK_ENABLE_MEMORY_TRACKING
+        UpdateRam(g_snapshot, old.subsystem, static_cast<uint32_t>(old.size), static_cast<uint32_t>(newSize));
+#endif
+        return hdr + 1;
+    }
+
+    auto* newHdr = HeaderFor(newRaw, old.alignment);
+    const size_t count = old.size < newSize ? old.size : newSize;
+    memcpy(newHdr + 1, hdr + 1, count);
+    const size_t offset = reinterpret_cast<char*>(newHdr) - static_cast<char*>(newRaw);
+    ::new (newHdr) AllocHeader{static_cast<uint32_t>(newSize), old.alignment,
+                               static_cast<uint32_t>(offset), old.subsystem};
+#if !ZSDK_ENABLE_MEMORY_TRACKING
+    {
+        SnapshotLock lock;
+        UpdateOverAlignedAllocation(ptr, newHdr + 1);
+    }
+#endif
+    ZSDK_RAW_FREE(raw);
 #if ZSDK_ENABLE_MEMORY_TRACKING
     UpdateRam(g_snapshot, old.subsystem, static_cast<uint32_t>(old.size), static_cast<uint32_t>(newSize));
 #endif
-    return hdr + 1;
+    return newHdr + 1;
 }
 
 void MemoryTracker::Free(MemorySubsystem subsystem, void* ptr) {
