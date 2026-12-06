@@ -372,6 +372,83 @@ Result GLContext::SetSurfaceRotate(bool rot90, bool hMirror, bool vMirror, bool 
     return (ok != EGL_FALSE) ? Result::Ok : Result::GraphicsError;
 }
 
+Result GLContext::SetSurfaceTransparency(bool enable, uint8_t alpha) {
+    if (!IsValid() || !m_impl->iegl) {
+        return Result::NotInitialized;
+    }
+    IEGLSurfaceManip* manip = QuerySurfaceManip(m_impl->iegl);
+    if (!manip) {
+        return Result::NotSupported;
+    }
+    eglMakeCurrent(m_impl->eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    AEEEGLBoolean ok = EGL_FALSE;
+    IEGLSURFACEMANIP_SetSurfaceTransparency(manip,
+                                            reinterpret_cast<AEEEGLDisplay>(m_impl->eglDisplay),
+                                            reinterpret_cast<AEEEGLSurface>(m_impl->eglSurface),
+                                            static_cast<AEEEGLint>(alpha),
+                                            &ok);
+    if (ok != EGL_FALSE) {
+        IEGLSURFACEMANIP_SurfaceTransparencyEnable(manip,
+                                                   reinterpret_cast<AEEEGLDisplay>(m_impl->eglDisplay),
+                                                   reinterpret_cast<AEEEGLSurface>(m_impl->eglSurface),
+                                                   enable ? EGL_TRUE : EGL_FALSE,
+                                                   &ok);
+    }
+    eglMakeCurrent(m_impl->eglDisplay, m_impl->eglSurface, m_impl->eglSurface, m_impl->eglContext);
+    IEGLSURFACEMANIP_Release(manip);
+    return (ok != EGL_FALSE) ? Result::Ok : Result::GraphicsError;
+}
+
+Result GLContext::SetSurfaceColorKey(bool enable, uint8_t r, uint8_t g, uint8_t b) {
+    if (!IsValid() || !m_impl->iegl) {
+        return Result::NotInitialized;
+    }
+    IEGLSurfaceManip* manip = QuerySurfaceManip(m_impl->iegl);
+    if (!manip) {
+        return Result::NotSupported;
+    }
+    eglMakeCurrent(m_impl->eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    AEEEGLBoolean ok = EGL_FALSE;
+    IEGLSURFACEMANIP_SetSurfaceColorKey(manip,
+                                        reinterpret_cast<AEEEGLDisplay>(m_impl->eglDisplay),
+                                        reinterpret_cast<AEEEGLSurface>(m_impl->eglSurface),
+                                        static_cast<AEEEGLint>(r),
+                                        static_cast<AEEEGLint>(g),
+                                        static_cast<AEEEGLint>(b),
+                                        &ok);
+    if (ok != EGL_FALSE) {
+        IEGLSURFACEMANIP_SurfaceColorKeyEnable(manip,
+                                               reinterpret_cast<AEEEGLDisplay>(m_impl->eglDisplay),
+                                               reinterpret_cast<AEEEGLSurface>(m_impl->eglSurface),
+                                               enable ? EGL_TRUE : EGL_FALSE,
+                                               &ok);
+    }
+    eglMakeCurrent(m_impl->eglDisplay, m_impl->eglSurface, m_impl->eglSurface, m_impl->eglContext);
+    IEGLSURFACEMANIP_Release(manip);
+    return (ok != EGL_FALSE) ? Result::Ok : Result::GraphicsError;
+}
+
+Result GLContext::SetSurfaceOverlay(bool enable) {
+    if (!IsValid() || !m_impl->iegl) {
+        return Result::NotInitialized;
+    }
+    IEGLSurfaceManip* manip = nullptr;
+    if (IEGL10_QueryInterface(m_impl->iegl, AEEIID_EGLSURFACEMANIP,
+                              reinterpret_cast<void**>(&manip)) != AEE_SUCCESS || !manip) {
+        return Result::NotSupported;
+    }
+    eglMakeCurrent(m_impl->eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    AEEEGLBoolean ok = EGL_FALSE;
+    IEGLSURFACEMANIP_SurfaceOverlayEnable(manip,
+                                          reinterpret_cast<AEEEGLDisplay>(m_impl->eglDisplay),
+                                          reinterpret_cast<AEEEGLSurface>(m_impl->eglSurface),
+                                          enable ? EGL_TRUE : EGL_FALSE,
+                                          &ok);
+    eglMakeCurrent(m_impl->eglDisplay, m_impl->eglSurface, m_impl->eglSurface, m_impl->eglContext);
+    IEGLSURFACEMANIP_Release(manip);
+    return (ok != EGL_FALSE) ? Result::Ok : Result::GraphicsError;
+}
+
 Result GLContext::GetPowerLevel(int32_t& outPowerLevel) const {
     outPowerLevel = 0;
     if (!IsValid() || !m_impl->iegl) {

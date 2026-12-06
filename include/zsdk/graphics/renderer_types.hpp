@@ -83,7 +83,8 @@ enum class TexEnvMode : uint8_t {
 /** @brief Texture addressing wrap modes. */
 enum class TextureWrap : uint8_t {
     ClampToEdge = 0,
-    Repeat
+    Repeat,
+    MirroredRepeat
 };
 
 /** @brief Blend equation modes (Appendix B: BlendEquationEXT). */

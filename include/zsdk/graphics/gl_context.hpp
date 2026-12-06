@@ -64,6 +64,21 @@ public:
      */
     Result SetSurfaceRotate(bool rot90, bool hMirror, bool vMirror, bool enable = true);
 
+    /**
+     * @brief Qualcomm hardware surface constant alpha transparency (EGL_QUALCOMM_surface_transparency).
+     */
+    Result SetSurfaceTransparency(bool enable, uint8_t alpha);
+
+    /**
+     * @brief Qualcomm hardware surface chroma color key (EGL_QUALCOMM_surface_color_key).
+     */
+    Result SetSurfaceColorKey(bool enable, uint8_t r, uint8_t g, uint8_t b);
+
+    /**
+     * @brief Qualcomm hardware surface overlay enable (EGL_QUALCOMM_surface_overlay).
+     */
+    Result SetSurfaceOverlay(bool enable);
+
     /** @brief Queries Q3Dimension GPU power level (IEGLGetPowerLevel). */
     Result GetPowerLevel(int32_t& outPowerLevel) const;
 

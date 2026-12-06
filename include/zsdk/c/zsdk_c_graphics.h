@@ -44,9 +44,23 @@ typedef enum zsdk_tex_filter_t {
 } zsdk_tex_filter_t;
 
 typedef enum zsdk_tex_wrap_t {
-    ZSDK_WRAP_CLAMP_TO_EDGE = 0,
-    ZSDK_WRAP_REPEAT        = 1
+    ZSDK_WRAP_CLAMP_TO_EDGE   = 0,
+    ZSDK_WRAP_REPEAT          = 1,
+    ZSDK_WRAP_MIRRORED_REPEAT = 2
 } zsdk_tex_wrap_t;
+
+typedef enum zsdk_paletted_format_t {
+    ZSDK_PAL4_RGB8    = 0,
+    ZSDK_PAL4_RGBA8   = 1,
+    ZSDK_PAL4_RGB565  = 2,
+    ZSDK_PAL4_RGBA4   = 3,
+    ZSDK_PAL4_RGB5_A1 = 4,
+    ZSDK_PAL8_RGB8    = 5,
+    ZSDK_PAL8_RGBA8   = 6,
+    ZSDK_PAL8_RGB565  = 7,
+    ZSDK_PAL8_RGBA4   = 8,
+    ZSDK_PAL8_RGB5_A1 = 9
+} zsdk_paletted_format_t;
 
 typedef struct zsdk_gl_config_t {
     uint8_t red_bits;
@@ -68,6 +82,9 @@ ZSDK_C_API zsdk_result_t      zsdk_gl_swap_buffers(zsdk_gl_context_t* ctx);
 /* Whole-token match against GL_EXTENSIONS (needs a current context). */
 ZSDK_C_API int                zsdk_gl_has_extension(const zsdk_gl_context_t* ctx, const char* name);
 ZSDK_C_API zsdk_result_t      zsdk_gl_set_swap_interval(zsdk_gl_context_t* ctx, int32_t interval);
+ZSDK_C_API zsdk_result_t      zsdk_gl_set_surface_transparency(zsdk_gl_context_t* ctx, int enable, uint8_t alpha);
+ZSDK_C_API zsdk_result_t      zsdk_gl_set_surface_color_key(zsdk_gl_context_t* ctx, int enable, uint8_t r, uint8_t g, uint8_t b);
+ZSDK_C_API zsdk_result_t      zsdk_gl_set_surface_overlay(zsdk_gl_context_t* ctx, int enable);
 ZSDK_C_API int32_t            zsdk_gl_get_width(const zsdk_gl_context_t* ctx);
 ZSDK_C_API int32_t            zsdk_gl_get_height(const zsdk_gl_context_t* ctx);
 
@@ -78,6 +95,9 @@ ZSDK_C_API zsdk_result_t   zsdk_texture_init_2d(zsdk_texture_t* tex, uint16_t wi
                                                 zsdk_tex_format_t fmt, const void* pixels, zsdk_tex_filter_t filter);
 ZSDK_C_API zsdk_result_t   zsdk_texture_create_from_atitc(zsdk_texture_t* tex, const void* file_bytes,
                                                           uint32_t file_size_bytes, zsdk_tex_filter_t filter);
+ZSDK_C_API zsdk_result_t   zsdk_texture_create_from_paletted(zsdk_texture_t* tex, uint16_t width, uint16_t height,
+                                                             zsdk_paletted_format_t fmt, uint32_t image_size_bytes,
+                                                             const void* data, zsdk_tex_filter_t filter);
 ZSDK_C_API zsdk_result_t   zsdk_texture_update_sub_image(zsdk_texture_t* tex, uint16_t x, uint16_t y,
                                                          uint16_t width, uint16_t height, const void* pixels);
 ZSDK_C_API zsdk_result_t   zsdk_texture_set_wrap(zsdk_texture_t* tex, zsdk_tex_wrap_t wrap_s, zsdk_tex_wrap_t wrap_t);
@@ -134,6 +154,9 @@ ZSDK_C_API void zsdk_render_draw_text_2d(float x, float y, float scale, const ch
 ZSDK_C_API void zsdk_render_draw_textured_quad_2d(const zsdk_texture_t* tex, float x, float y, float width, float height,
                                                   float u0, float v0, float u1, float v1,
                                                   uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+ZSDK_C_API void zsdk_render_draw_texture_oes(const zsdk_texture_t* tex, int32_t src_x, int32_t src_y,
+                                             int32_t src_w, int32_t src_h, float dst_x, float dst_y,
+                                             float dst_z, float dst_w, float dst_h);
 ZSDK_C_API void zsdk_render_set_fog(int enabled);
 ZSDK_C_API void zsdk_render_configure_fog(uint8_t mode, uint8_t r, uint8_t g, uint8_t b, uint8_t a,
                                           float start_z, float end_z, float density);

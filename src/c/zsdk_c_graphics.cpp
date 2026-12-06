@@ -81,6 +81,21 @@ zsdk_result_t zsdk_gl_set_swap_interval(zsdk_gl_context_t* ctx, int32_t interval
     return zsdk::c_abi::ToCResult(ctx->gl.SetSwapInterval(interval));
 }
 
+zsdk_result_t zsdk_gl_set_surface_transparency(zsdk_gl_context_t* ctx, int enable, uint8_t alpha) {
+    if (!ctx) return ZSDK_C_ERR_INVALID_ARG;
+    return zsdk::c_abi::ToCResult(ctx->gl.SetSurfaceTransparency(enable != 0, alpha));
+}
+
+zsdk_result_t zsdk_gl_set_surface_color_key(zsdk_gl_context_t* ctx, int enable, uint8_t r, uint8_t g, uint8_t b) {
+    if (!ctx) return ZSDK_C_ERR_INVALID_ARG;
+    return zsdk::c_abi::ToCResult(ctx->gl.SetSurfaceColorKey(enable != 0, r, g, b));
+}
+
+zsdk_result_t zsdk_gl_set_surface_overlay(zsdk_gl_context_t* ctx, int enable) {
+    if (!ctx) return ZSDK_C_ERR_INVALID_ARG;
+    return zsdk::c_abi::ToCResult(ctx->gl.SetSurfaceOverlay(enable != 0));
+}
+
 int32_t zsdk_gl_get_width(const zsdk_gl_context_t* ctx) {
     return ctx ? ctx->gl.GetWidth() : 0;
 }
@@ -112,6 +127,17 @@ zsdk_result_t zsdk_texture_create_from_atitc(zsdk_texture_t* tex, const void* fi
     if (!tex) return ZSDK_C_ERR_INVALID_ARG;
     return zsdk::c_abi::ToCResult(tex->tex.CreateFromAtitc(
         file_bytes, file_size_bytes,
+        static_cast<zsdk::graphics::TextureFilter>(filter)));
+}
+
+zsdk_result_t zsdk_texture_create_from_paletted(zsdk_texture_t* tex, uint16_t width, uint16_t height,
+                                                zsdk_paletted_format_t fmt, uint32_t image_size_bytes,
+                                                const void* data, zsdk_tex_filter_t filter) {
+    if (!tex) return ZSDK_C_ERR_INVALID_ARG;
+    return zsdk::c_abi::ToCResult(tex->tex.CreateFromPaletted(
+        width, height,
+        static_cast<zsdk::graphics::PalettedFormat>(fmt),
+        image_size_bytes, data,
         static_cast<zsdk::graphics::TextureFilter>(filter)));
 }
 
@@ -303,6 +329,14 @@ void zsdk_render_draw_textured_quad_2d(const zsdk_texture_t* tex, float x, float
     if (!tex) return;
     zsdk::graphics::Renderer::DrawTexturedQuad2D(tex->tex, x, y, width, height, u0, v0, u1, v1,
                                                  zsdk::Color::Rgba(r, g, b, a));
+}
+
+void zsdk_render_draw_texture_oes(const zsdk_texture_t* tex, int32_t src_x, int32_t src_y,
+                                  int32_t src_w, int32_t src_h, float dst_x, float dst_y,
+                                  float dst_z, float dst_w, float dst_h) {
+    if (!tex) return;
+    zsdk::graphics::Renderer::DrawTextureOES(tex->tex, src_x, src_y, src_w, src_h,
+                                             dst_x, dst_y, dst_z, dst_w, dst_h);
 }
 
 void zsdk_render_set_fog(int enabled) {
