@@ -43,42 +43,48 @@ struct SnapshotLock {
 #if !ZSDK_ENABLE_MEMORY_TRACKING
 // Without accounting, ordinary allocations use the raw allocator directly.
 // Over-aligned allocations still need a header so their base and alignment can
-// be recovered by Realloc/Free; this fixed registry identifies those blocks
-// without reading allocator metadata in front of raw allocations.
-constexpr size_t kMaxOverAlignedAllocations = 256;
-void* g_overalignedAllocations[kMaxOverAlignedAllocations] = {};
+// be recovered by Realloc/Free; this unbounded registry identifies those blocks
+// without reading allocator metadata in front of raw allocations. Nodes come
+// from the raw allocator, so registration fails only on genuine out-of-memory.
+struct OverAlignedAllocation {
+    void* ptr;
+    OverAlignedAllocation* next;
+};
+OverAlignedAllocation* g_overalignedAllocations = nullptr;
 
 bool IsOverAlignedAllocation(void* ptr) {
-    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
-        if (g_overalignedAllocations[i] == ptr) return true;
+    for (OverAlignedAllocation* node = g_overalignedAllocations; node; node = node->next) {
+        if (node->ptr == ptr) return true;
     }
     return false;
 }
 
 bool RegisterOverAlignedAllocation(void* ptr) {
-    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
-        if (!g_overalignedAllocations[i]) {
-            g_overalignedAllocations[i] = ptr;
-            return true;
-        }
-    }
-    return false;
+    auto* node = static_cast<OverAlignedAllocation*>(ZSDK_RAW_MALLOC(sizeof(OverAlignedAllocation)));
+    if (!node) return false;
+    node->ptr = ptr;
+    node->next = g_overalignedAllocations;
+    g_overalignedAllocations = node;
+    return true;
 }
 
 bool UnregisterOverAlignedAllocation(void* ptr) {
-    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
-        if (g_overalignedAllocations[i] == ptr) {
-            g_overalignedAllocations[i] = nullptr;
+    OverAlignedAllocation** link = &g_overalignedAllocations;
+    while (OverAlignedAllocation* node = *link) {
+        if (node->ptr == ptr) {
+            *link = node->next;
+            ZSDK_RAW_FREE(node);
             return true;
         }
+        link = &node->next;
     }
     return false;
 }
 
 void UpdateOverAlignedAllocation(void* oldPtr, void* newPtr) {
-    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
-        if (g_overalignedAllocations[i] == oldPtr) {
-            g_overalignedAllocations[i] = newPtr;
+    for (OverAlignedAllocation* node = g_overalignedAllocations; node; node = node->next) {
+        if (node->ptr == oldPtr) {
+            node->ptr = newPtr;
             return;
         }
     }
