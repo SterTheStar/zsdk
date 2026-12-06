@@ -5,5 +5,8 @@ edition = "2021"
 license = "MIT"
 description = "Safe no_std ergonomic Rust bindings for ZSDK (Zeebo / BREW Platform Abstraction Layer)"
 
+[features]
+tracked-heap = []
+
 [dependencies]
 zsdk-sys = { path = "../zsdk-sys" }

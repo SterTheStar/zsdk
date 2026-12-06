@@ -18,6 +18,11 @@
 
 set(ZSDK_ROOT_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
 
+# Compile replacements into the executable so a static archive cannot hide them.
+function(zsdk_enable_tracked_cpp_heap TARGET_NAME)
+    target_sources(${TARGET_NAME} PRIVATE "${ZSDK_ROOT_DIR}/src/debug/tracked_new.cpp")
+endfunction()
+
 function(zsdk_add_brew_app TARGET_NAME)
     cmake_parse_arguments(ARG "" "MIF_CLASS_ID;MIF_APP_NAME;MIF_COMPANY;MIF_COPYRIGHT;MIF_VERSION" "SOURCES" ${ARGN})
 
@@ -143,6 +148,21 @@ function(zsdk_add_brew_app TARGET_NAME)
         )
         target_link_libraries(${TARGET_NAME} PRIVATE zsdk opengl32 user32 gdi32 winmm)
     endif()
+    if(ZSDK_TRACK_APP_HEAP)
+        zsdk_enable_tracked_cpp_heap(${TARGET_NAME})
+        # Redirect only C application sources, never the BREW CRT.
+        set(_heap_header "${ZSDK_ROOT_DIR}/include/zsdk/c/zsdk_tracked_heap.h")
+        if(MSVC)
+            set(_heap_include "/FI${_heap_header}")
+        else()
+            set(_heap_include -include "${_heap_header}")
+        endif()
+        foreach(_source IN LISTS ARG_SOURCES)
+            if(_source MATCHES "[.]c$")
+                set_property(SOURCE "${_source}" APPEND PROPERTY COMPILE_OPTIONS ${_heap_include})
+            endif()
+        endforeach()
+    endif()
 endfunction()
 
 # Builds a pure-Lua ZSDK application using the built-in zsdk_lua_host.cpp (no C/C++ boilerplate needed).
@@ -256,15 +276,20 @@ function(zsdk_add_rust_app TARGET_NAME)
 
     get_filename_component(_MANIFEST_ABS "${ARG_MANIFEST}" ABSOLUTE)
     get_filename_component(_CRATE_DIR "${_MANIFEST_ABS}" DIRECTORY)
+    set(_CARGO_FEATURES "")
+    if(ZSDK_TRACK_APP_HEAP)
+        set(_CARGO_FEATURES --features zsdk/tracked-heap)
+    endif()
+    set(_RUST_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo/${TARGET_NAME}/${ZSDK_TRACK_APP_HEAP}")
     if(ZSDK_RUST_TARGET)
         set(_CARGO_TARGET_FLAG --target "${ZSDK_RUST_TARGET}")
-        set(_RUST_LIB_PATH "${_CRATE_DIR}/target/${ZSDK_RUST_TARGET}/release/lib${ARG_LIB_NAME}.a")
+        set(_RUST_LIB_PATH "${_RUST_BUILD_DIR}/${ZSDK_RUST_TARGET}/release/lib${ARG_LIB_NAME}.a")
     elseif(MSVC)
         set(_CARGO_TARGET_FLAG "")
-        set(_RUST_LIB_PATH "${_CRATE_DIR}/target/release/${ARG_LIB_NAME}.lib")
+        set(_RUST_LIB_PATH "${_RUST_BUILD_DIR}/release/${ARG_LIB_NAME}.lib")
     else()
         set(_CARGO_TARGET_FLAG "")
-        set(_RUST_LIB_PATH "${_CRATE_DIR}/target/release/lib${ARG_LIB_NAME}.a")
+        set(_RUST_LIB_PATH "${_RUST_BUILD_DIR}/release/lib${ARG_LIB_NAME}.a")
     endif()
 
     if(ZSDK_BUILD_ZEEBO)
@@ -273,11 +298,12 @@ function(zsdk_add_rust_app TARGET_NAME)
         set(_CARGO_ENV "")
     endif()
 
-    file(GLOB_RECURSE _RUST_SRCS CONFIGURE_DEPENDS "${_CRATE_DIR}/src/*.rs" "${_MANIFEST_ABS}")
+    file(GLOB_RECURSE _RUST_SRCS CONFIGURE_DEPENDS "${_CRATE_DIR}/src/*.rs" "${_MANIFEST_ABS}"
+        "${ZSDK_ROOT_DIR}/bindings/rust/zsdk/src/*.rs" "${ZSDK_ROOT_DIR}/bindings/rust/zsdk-sys/src/*.rs")
     add_custom_command(
         OUTPUT "${_RUST_LIB_PATH}"
-        COMMAND ${_CARGO_ENV} "${ZSDK_CARGO}" build --manifest-path "${_MANIFEST_ABS}" --release ${_CARGO_TARGET_FLAG}
-        DEPENDS ${_RUST_SRCS}
+        COMMAND ${_CARGO_ENV} "${ZSDK_CARGO}" build --manifest-path "${_MANIFEST_ABS}" --release --target-dir "${_RUST_BUILD_DIR}" ${_CARGO_TARGET_FLAG} ${_CARGO_FEATURES}
+        DEPENDS ${_RUST_SRCS} "${ZSDK_ROOT_DIR}/bindings/rust/zsdk/Cargo.toml"
         WORKING_DIRECTORY "${_CRATE_DIR}"
         COMMENT "Building Rust staticlib ${ARG_LIB_NAME}"
         USES_TERMINAL

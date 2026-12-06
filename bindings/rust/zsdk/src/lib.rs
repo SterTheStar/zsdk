@@ -12,6 +12,7 @@ pub(crate) fn check(res: zsdk_sys::zsdk_result_t) -> Result<()> {
 
 pub mod log;
 pub mod core_sys;
+pub mod memory;
 pub mod input;
 pub mod audio;
 pub mod graphics;

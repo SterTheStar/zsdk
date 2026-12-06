@@ -23,6 +23,7 @@ SRCS := \
 	src/core/app.cpp \
 	src/debug/embedded_font.cpp \
 	src/debug/memory_tracker.cpp \
+	src/c/zsdk_c_memory.cpp \
 	src/debug/logger.cpp \
 	src/debug/debug_overlay.cpp \
 	src/input/input.cpp \

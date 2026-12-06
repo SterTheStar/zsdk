@@ -1,6 +1,6 @@
 /**
  * @file zsdk_c_core.cpp
- * @brief C ABI bridge for Clock, MemoryTracker, SystemInfo, and DebugOverlay.
+ * @brief C ABI bridge for Clock, SystemInfo, and DebugOverlay.
  */
 
 #include "zsdk/c/zsdk_c_core.h"
@@ -9,7 +9,6 @@
 #include "zsdk/core/clock.hpp"
 #include "zsdk/core/system_info.hpp"
 #include "zsdk/debug/debug_overlay.hpp"
-#include "zsdk/debug/memory_tracker.hpp"
 
 extern "C" {
 
@@ -19,22 +18,6 @@ uint32_t zsdk_clock_uptime_ms(void) {
 
 uint32_t zsdk_clock_wall_ms(void) {
     return zsdk::Clock::GetWallTimeMs();
-}
-
-uint32_t zsdk_memory_ram_used(void) {
-    zsdk::debug::MemorySnapshot snap;
-    zsdk::debug::MemoryTracker::GetSnapshot(snap);
-    return snap.totalRamBytes;
-}
-
-uint32_t zsdk_memory_vram_used(void) {
-    zsdk::debug::MemorySnapshot snap;
-    zsdk::debug::MemoryTracker::GetSnapshot(snap);
-    return snap.totalVramBytes;
-}
-
-uint32_t zsdk_memory_budget(void) {
-    return zsdk::debug::MemoryTracker::GetBudgetBytes();
 }
 
 zsdk_result_t zsdk_system_get_memory_info(zsdk_sys_mem_info_t* out_info) {

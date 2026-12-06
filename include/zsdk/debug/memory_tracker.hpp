@@ -1,9 +1,9 @@
 /**
  * @file memory_tracker.hpp
- * @brief Zero-overhead / conditionally compiled RAM & VRAM profiler per subsystem.
+ * @brief RAM & VRAM profiler with optional accounting per subsystem.
  *
  * Tracks allocations routed through ZSDK's memory helpers (backed by BREW MALLOC/FREE
- * or IRealloc) as well as GPU VRAM allocations (textures, VBOs, EGL surfaces).
+ * or the C runtime) as well as explicitly registered GPU resources.
  */
 
 #ifndef ZSDK_DEBUG_MEMORY_TRACKER_HPP
@@ -25,6 +25,7 @@ enum class MemorySubsystem : uint8_t {
     Input,
     Network,
     User,
+    Lua,
     Count
 };
 
@@ -75,7 +76,10 @@ public:
     /** @brief Allocates @p size bytes via BREW heap and records it under @p subsystem. */
     static void* Alloc(MemorySubsystem subsystem, size_t size);
 
-    /** @brief Reallocates a tracked block. */
+    /** @brief Allocates a block with power-of-two alignment. */
+    static void* AllocAligned(MemorySubsystem subsystem, size_t size, size_t alignment);
+
+    /** @brief Reallocates a tracked block, preserving its original alignment. */
     static void* Realloc(MemorySubsystem subsystem, void* ptr, size_t newSize);
 
     /** @brief Frees a tracked block and updates subsystem counters. */

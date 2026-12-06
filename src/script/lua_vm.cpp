@@ -6,6 +6,7 @@
 #include "zsdk/script/lua_vm.hpp"
 #include "zsdk/core/app.hpp"
 #include "zsdk/debug/logger.hpp"
+#include "zsdk/debug/memory_tracker.hpp"
 #include "zsdk/fs/savegame.hpp"
 #include "zsdk/fs/vfs.hpp"
 #include "zsdk/graphics/renderer.hpp"
@@ -42,7 +43,11 @@ void* LuaAlloc(void* ud, void* ptr, size_t osize, size_t nsize) {
     if (nsize == 0) {
         if (ptr != nullptr) {
             vm->m_used -= static_cast<uint32_t>(osize);
+#if ZSDK_TRACK_APP_HEAP
+            debug::MemoryTracker::Free(debug::MemorySubsystem::Lua, ptr);
+#else
             ::free(ptr);
+#endif
         }
         return nullptr;
     }
@@ -50,7 +55,11 @@ void* LuaAlloc(void* ud, void* ptr, size_t osize, size_t nsize) {
     if (static_cast<uint64_t>(base) + nsize > vm->m_limit) {
         return nullptr;
     }
+#if ZSDK_TRACK_APP_HEAP
+    void* np = debug::MemoryTracker::Realloc(debug::MemorySubsystem::Lua, ptr, nsize);
+#else
     void* np = ::realloc(ptr, nsize);
+#endif
     if (np != nullptr) {
         vm->m_used = base + static_cast<uint32_t>(nsize);
     }
