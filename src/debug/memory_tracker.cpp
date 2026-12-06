@@ -27,9 +27,9 @@ namespace debug {
 namespace {
 
 struct alignas(max_align_t) AllocHeader {
-    size_t size;
-    size_t alignment;
-    size_t offset;
+    uint32_t size;
+    uint32_t alignment;
+    uint32_t offset;
     uint8_t subsystem;
 };
 
@@ -39,6 +39,58 @@ struct SnapshotLock {
     SnapshotLock() { while (g_lock.exchange(1, std::memory_order_acquire)) {} }
     ~SnapshotLock() { g_lock.store(0, std::memory_order_release); }
 };
+
+#if !ZSDK_ENABLE_MEMORY_TRACKING
+// Without accounting, ordinary allocations use the raw allocator directly.
+// Over-aligned allocations still need a header so their base and alignment can
+// be recovered by Realloc/Free; this fixed registry identifies those blocks
+// without reading allocator metadata in front of raw allocations.
+constexpr size_t kMaxOverAlignedAllocations = 256;
+void* g_overalignedAllocations[kMaxOverAlignedAllocations] = {};
+
+bool IsOverAlignedAllocation(void* ptr) {
+    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
+        if (g_overalignedAllocations[i] == ptr) return true;
+    }
+    return false;
+}
+
+bool RegisterOverAlignedAllocation(void* ptr) {
+    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
+        if (!g_overalignedAllocations[i]) {
+            g_overalignedAllocations[i] = ptr;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool UnregisterOverAlignedAllocation(void* ptr) {
+    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
+        if (g_overalignedAllocations[i] == ptr) {
+            g_overalignedAllocations[i] = nullptr;
+            return true;
+        }
+    }
+    return false;
+}
+
+void UpdateOverAlignedAllocation(void* oldPtr, void* newPtr) {
+    for (size_t i = 0; i < kMaxOverAlignedAllocations; ++i) {
+        if (g_overalignedAllocations[i] == oldPtr) {
+            g_overalignedAllocations[i] = newPtr;
+            return;
+        }
+    }
+    RegisterOverAlignedAllocation(newPtr);
+}
+
+bool MayBeOverAlignedAllocation(void* ptr) {
+    const uintptr_t address = reinterpret_cast<uintptr_t>(ptr);
+    const uintptr_t boundary = alignof(max_align_t) * 2;
+    return boundary != 0 && (address % boundary) == 0;
+}
+#endif
 
 size_t StorageSize(size_t size, size_t alignment) {
     const size_t overhead = sizeof(AllocHeader) + alignment - 1;
@@ -52,6 +104,7 @@ AllocHeader* HeaderFor(void* raw, size_t alignment) {
     return reinterpret_cast<AllocHeader*>(aligned) - 1;
 }
 
+#if ZSDK_ENABLE_MEMORY_TRACKING
 void UpdateRam(MemorySnapshot& snapshot, uint8_t idx, uint32_t previous, uint32_t current) {
     snapshot.totalRamBytes = snapshot.totalRamBytes - previous + current;
     if (snapshot.totalRamBytes > snapshot.peakRamBytes) {
@@ -67,6 +120,7 @@ void UpdateRam(MemorySnapshot& snapshot, uint8_t idx, uint32_t previous, uint32_
         if (current == 0) --sub.allocationCount;
     }
 }
+#endif
 
 MemorySnapshot g_snapshot = {
     0, 0, 0, 0, ZSDK_DEFAULT_MEMORY_LIMIT_BYTES, {}
@@ -133,6 +187,12 @@ void* MemoryTracker::AllocAligned(MemorySubsystem subsystem, size_t size, size_t
     if (!size || !alignment || (alignment & (alignment - 1)) || alignment > UINT32_MAX / 2) {
         return nullptr;
     }
+#if !ZSDK_ENABLE_MEMORY_TRACKING
+    if (alignment <= alignof(max_align_t)) {
+        ZSDK_UNUSED(subsystem);
+        return ZSDK_RAW_MALLOC(size);
+    }
+#endif
     if (alignment < alignof(AllocHeader)) alignment = alignof(AllocHeader);
     const size_t storageSize = StorageSize(size, alignment);
     if (!storageSize) return nullptr;
@@ -147,9 +207,18 @@ void* MemoryTracker::AllocAligned(MemorySubsystem subsystem, size_t size, size_t
     if (!raw) return nullptr;
     auto* hdr = HeaderFor(raw, alignment);
     const size_t offset = reinterpret_cast<char*>(hdr) - static_cast<char*>(raw);
-    ::new (hdr) AllocHeader{size, alignment, offset, idx};
+    ::new (hdr) AllocHeader{static_cast<uint32_t>(size), static_cast<uint32_t>(alignment),
+                            static_cast<uint32_t>(offset), idx};
 #if ZSDK_ENABLE_MEMORY_TRACKING
     UpdateRam(g_snapshot, idx, 0, static_cast<uint32_t>(size));
+#else
+    {
+        SnapshotLock lock;
+        if (!RegisterOverAlignedAllocation(hdr + 1)) {
+            ZSDK_RAW_FREE(raw);
+            return nullptr;
+        }
+    }
 #endif
     return hdr + 1;
 }
@@ -160,6 +229,16 @@ void* MemoryTracker::Realloc(MemorySubsystem subsystem, void* ptr, size_t newSiz
         Free(subsystem, ptr);
         return nullptr;
     }
+#if !ZSDK_ENABLE_MEMORY_TRACKING
+    bool overaligned = false;
+    if (MayBeOverAlignedAllocation(ptr)) {
+        SnapshotLock lock;
+        overaligned = IsOverAlignedAllocation(ptr);
+    }
+    if (!overaligned) {
+        return ZSDK_RAW_REALLOC(ptr, newSize);
+    }
+#endif
     auto* hdr = static_cast<AllocHeader*>(ptr) - 1;
     const AllocHeader old = *hdr;
     const size_t storageSize = StorageSize(newSize, old.alignment);
@@ -181,10 +260,17 @@ void* MemoryTracker::Realloc(MemorySubsystem subsystem, void* ptr, size_t newSiz
         const size_t count = old.size < newSize ? old.size : newSize;
         memmove(hdr + 1, static_cast<char*>(resized) + old.offset + sizeof(AllocHeader), count);
         const size_t offset = reinterpret_cast<char*>(hdr) - static_cast<char*>(resized);
-        ::new (hdr) AllocHeader{newSize, old.alignment, offset, old.subsystem};
+        ::new (hdr) AllocHeader{static_cast<uint32_t>(newSize), old.alignment,
+                                static_cast<uint32_t>(offset), old.subsystem};
+#if !ZSDK_ENABLE_MEMORY_TRACKING
+        {
+            SnapshotLock lock;
+            UpdateOverAlignedAllocation(ptr, hdr + 1);
+        }
+#endif
     } else {
         // Lua requires shrinking an existing block to succeed even if realloc fails.
-        hdr->size = newSize;
+        hdr->size = static_cast<uint32_t>(newSize);
     }
 #if ZSDK_ENABLE_MEMORY_TRACKING
     UpdateRam(g_snapshot, old.subsystem, static_cast<uint32_t>(old.size), static_cast<uint32_t>(newSize));
@@ -195,6 +281,17 @@ void* MemoryTracker::Realloc(MemorySubsystem subsystem, void* ptr, size_t newSiz
 void MemoryTracker::Free(MemorySubsystem subsystem, void* ptr) {
     ZSDK_UNUSED(subsystem);
     if (!ptr) return;
+#if !ZSDK_ENABLE_MEMORY_TRACKING
+    bool overaligned = false;
+    if (MayBeOverAlignedAllocation(ptr)) {
+        SnapshotLock lock;
+        overaligned = UnregisterOverAlignedAllocation(ptr);
+    }
+    if (!overaligned) {
+        ZSDK_RAW_FREE(ptr);
+        return;
+    }
+#endif
     auto* hdr = static_cast<AllocHeader*>(ptr) - 1;
 #if ZSDK_ENABLE_MEMORY_TRACKING
     {
