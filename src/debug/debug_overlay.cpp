@@ -382,9 +382,12 @@ void DebugOverlay::Render(int32_t viewportWidth, int32_t viewportHeight) {
         }
     }
 
-    ZSDK_SNPRINTF(line, sizeof(line), "RAM:%uK PK:%uK LUA:%uK",
-                  mem.totalRamBytes / 1024u, mem.peakRamBytes / 1024u,
-                  mem.subsystems[static_cast<size_t>(MemorySubsystem::Lua)].currentBytes / 1024u);
+    /* APP = heap tracked for the app itself (User, plus Lua on Lua apps), so
+     * the number is meaningful for C, C++, Rust and Lua alike. */
+    const uint32_t appBytes = mem.subsystems[static_cast<size_t>(MemorySubsystem::User)].currentBytes +
+                              mem.subsystems[static_cast<size_t>(MemorySubsystem::Lua)].currentBytes;
+    ZSDK_SNPRINTF(line, sizeof(line), "RAM:%uK PK:%uK APP:%uK",
+                  mem.totalRamBytes / 1024u, mem.peakRamBytes / 1024u, appBytes / 1024u);
     DrawTextLine(panelX + pad, panelY + 54.0f, 1.0f, line, 232, 236, 242, 255);
 
     float legX = panelX + pad;
