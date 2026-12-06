@@ -26,6 +26,20 @@ enum class TextureFilter : uint8_t {
     Linear
 };
 
+/** @brief Paletted compressed texture formats (GL_OES_compressed_paletted_texture). */
+enum class PalettedFormat : uint8_t {
+    Palette4Rgb8 = 0,
+    Palette4Rgba8,
+    Palette4Rgb565,
+    Palette4Rgba4,
+    Palette4Rgb5A1,
+    Palette8Rgb8,
+    Palette8Rgba8,
+    Palette8Rgb565,
+    Palette8Rgba4,
+    Palette8Rgb5A1
+};
+
 /**
  * @brief Lightweight RAII OpenGL ES texture handle.
  *
@@ -64,6 +78,13 @@ public:
      */
     Result CreateFromAtitc(const void* fileData, uint32_t fileSize,
                            TextureFilter filter = TextureFilter::Linear);
+
+    /**
+     * @brief Uploads a GL_OES_compressed_paletted_texture (4-bit or 8-bit palette + indices).
+     */
+    Result CreateFromPaletted(uint16_t width, uint16_t height, PalettedFormat format,
+                              uint32_t imageSize, const void* data,
+                              TextureFilter filter = TextureFilter::Linear);
 
     /**
      * @brief Updates a sub-rectangle of an existing texture without reallocating VRAM (uncompressed textures only).

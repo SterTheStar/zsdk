@@ -80,6 +80,16 @@ static int l_tex_from_atitc(lua_State* L) {
     lua_pushinteger(L, (lua_Integer)zsdk_texture_create_from_atitc(check_tex(L, 1), bytes, (uint32_t)len, flt));
     return 1;
 }
+static int l_tex_from_paletted(lua_State* L) {
+    size_t len = 0;
+    uint16_t w = (uint16_t)luaL_checkinteger(L, 2);
+    uint16_t h = (uint16_t)luaL_checkinteger(L, 3);
+    zsdk_paletted_format_t fmt = (zsdk_paletted_format_t)luaL_checkinteger(L, 4);
+    const char* bytes = luaL_checklstring(L, 5, &len);
+    zsdk_tex_filter_t flt = (zsdk_tex_filter_t)luaL_optinteger(L, 6, ZSDK_FILTER_LINEAR);
+    lua_pushinteger(L, (lua_Integer)zsdk_texture_create_from_paletted(check_tex(L, 1), w, h, fmt, (uint32_t)len, bytes, flt));
+    return 1;
+}
 static int l_tex_update_sub(lua_State* L) {
     size_t len = 0;
     const char* px = luaL_checklstring(L, 6, &len);
@@ -318,6 +328,18 @@ static int l_gl_power_level(lua_State* L) {
 }
 static int l_gl_enable_scale(lua_State* L) { lua_pushinteger(L, (lua_Integer)zsdk_gl_enable_surface_scale(check_gl(L, 1), lua_toboolean(L, 2))); return 1; }
 static int l_gl_set_rotate(lua_State* L) { lua_pushinteger(L, (lua_Integer)zsdk_gl_set_surface_rotate(check_gl(L, 1), lua_toboolean(L, 2), lua_toboolean(L, 3), lua_toboolean(L, 4), lua_toboolean(L, 5))); return 1; }
+static int l_gl_set_surface_transparency(lua_State* L) { lua_pushinteger(L, (lua_Integer)zsdk_gl_set_surface_transparency(check_gl(L, 1), lua_toboolean(L, 2), (uint8_t)luaL_optinteger(L, 3, 255))); return 1; }
+static int l_gl_set_surface_color_key(lua_State* L) { lua_pushinteger(L, (lua_Integer)zsdk_gl_set_surface_color_key(check_gl(L, 1), lua_toboolean(L, 2), (uint8_t)luaL_optinteger(L, 3, 0), (uint8_t)luaL_optinteger(L, 4, 0), (uint8_t)luaL_optinteger(L, 5, 0))); return 1; }
+static int l_gl_set_surface_overlay(lua_State* L) { lua_pushinteger(L, (lua_Integer)zsdk_gl_set_surface_overlay(check_gl(L, 1), lua_toboolean(L, 2))); return 1; }
+static int l_gfx_draw_texture_oes(lua_State* L) {
+    zsdk_render_draw_texture_oes(check_tex(L, 1),
+        (int32_t)luaL_checkinteger(L, 2), (int32_t)luaL_checkinteger(L, 3),
+        (int32_t)luaL_checkinteger(L, 4), (int32_t)luaL_checkinteger(L, 5),
+        (float)luaL_checknumber(L, 6), (float)luaL_checknumber(L, 7),
+        (float)luaL_optnumber(L, 8, 0.0),
+        (float)luaL_checknumber(L, 9), (float)luaL_checknumber(L, 10));
+    return 0;
+}
 static int l_tex_vram_bytes(lua_State* L) { lua_pushinteger(L, (lua_Integer)zsdk_texture_get_vram_bytes(check_tex(L, 1))); return 1; }
 static int l_mesh_size_bytes(lua_State* L) { lua_pushinteger(L, (lua_Integer)zsdk_mesh_get_size_bytes(check_mesh(L, 1))); return 1; }
 static int l_batch_draw_rotated(lua_State* L) {
@@ -473,8 +495,8 @@ static int l_gfx_draw_colored_mesh(lua_State* L) {
     return 0;
 }
 
-static const luaL_Reg kGlMethods[]      = { { "make_current", l_gl_make_current }, { "swap_buffers", l_gl_swap_buffers }, { "has_extension", l_gl_has_extension }, { "set_swap_interval", l_gl_set_swap_interval }, { "size", l_gl_size }, { "render_size", l_gl_render_size }, { "set_render_resolution", l_gl_set_render_res }, { "power_level", l_gl_power_level }, { "enable_surface_scale", l_gl_enable_scale }, { "set_surface_scale", l_gl_set_surface_scale }, { "set_surface_rotate", l_gl_set_rotate }, { "__gc", l_gl_gc }, { NULL, NULL } };
-static const luaL_Reg kTexMethods[]     = { { "init_2d", l_tex_init_2d }, { "create_compressed", l_tex_create_compressed }, { "from_atitc", l_tex_from_atitc }, { "update_sub_image", l_tex_update_sub }, { "copy_from_framebuffer", l_tex_copy_fb }, { "bind", l_tex_bind }, { "set_wrap", l_tex_set_wrap }, { "is_valid", l_tex_is_valid }, { "gl_id", l_tex_gl_id }, { "size", l_tex_size }, { "vram_bytes", l_tex_vram_bytes }, { "__gc", l_tex_gc }, { NULL, NULL } };
+static const luaL_Reg kGlMethods[]      = { { "make_current", l_gl_make_current }, { "swap_buffers", l_gl_swap_buffers }, { "has_extension", l_gl_has_extension }, { "set_swap_interval", l_gl_set_swap_interval }, { "size", l_gl_size }, { "render_size", l_gl_render_size }, { "set_render_resolution", l_gl_set_render_res }, { "power_level", l_gl_power_level }, { "enable_surface_scale", l_gl_enable_scale }, { "set_surface_scale", l_gl_set_surface_scale }, { "set_surface_rotate", l_gl_set_rotate }, { "set_surface_transparency", l_gl_set_surface_transparency }, { "set_surface_color_key", l_gl_set_surface_color_key }, { "set_surface_overlay", l_gl_set_surface_overlay }, { "__gc", l_gl_gc }, { NULL, NULL } };
+static const luaL_Reg kTexMethods[]     = { { "init_2d", l_tex_init_2d }, { "create_compressed", l_tex_create_compressed }, { "from_atitc", l_tex_from_atitc }, { "from_paletted", l_tex_from_paletted }, { "update_sub_image", l_tex_update_sub }, { "copy_from_framebuffer", l_tex_copy_fb }, { "bind", l_tex_bind }, { "set_wrap", l_tex_set_wrap }, { "is_valid", l_tex_is_valid }, { "gl_id", l_tex_gl_id }, { "size", l_tex_size }, { "vram_bytes", l_tex_vram_bytes }, { "__gc", l_tex_gc }, { NULL, NULL } };
 static const luaL_Reg kMeshMethods[]    = { { "init", l_mesh_init }, { "update", l_mesh_update }, { "release", l_mesh_release }, { "is_valid", l_mesh_is_valid }, { "size_bytes", l_mesh_size_bytes }, { "__gc", l_mesh_gc }, { NULL, NULL } };
 static const luaL_Reg kBatchMethods[]   = { { "begin", l_batch_begin }, { "begin_virtual", l_batch_begin_virtual }, { "finish", l_batch_end }, { "flush", l_batch_flush }, { "draw_rect", l_batch_draw_rect }, { "draw_quad", l_batch_draw_quad }, { "draw_rotated", l_batch_draw_rotated }, { "__gc", l_batch_gc }, { NULL, NULL } };
 static const luaL_Reg kFrustumMethods[] = { { "extract_camera", l_frustum_extract_camera }, { "extract_view_proj", l_frustum_extract_vp }, { "test_sphere", l_frustum_test_sphere }, { "test_aabb", l_frustum_test_aabb }, { "__gc", l_frustum_gc }, { NULL, NULL } };
@@ -509,6 +531,7 @@ static const luaL_Reg kGfxFuncs[] = {
     { "draw_rect_2d",          l_gfx_draw_rect_2d         },
     { "draw_text_2d",          l_gfx_draw_text_2d         },
     { "draw_textured_quad_2d", l_gfx_draw_textured_quad_2d},
+    { "draw_texture_oes",      l_gfx_draw_texture_oes     },
     { "set_fog",               l_gfx_set_fog              },
     { "configure_fog",         l_gfx_configure_fog        },
     { "set_lighting",          l_gfx_set_lighting         },
@@ -567,5 +590,18 @@ int luaopen_zsdk_graphics(lua_State* L) {
     lua_pushinteger(L, ZSDK_BLEND_OPAQUE);   lua_setfield(L, -2, "BLEND_OPAQUE");
     lua_pushinteger(L, ZSDK_BLEND_ALPHA);    lua_setfield(L, -2, "BLEND_ALPHA");
     lua_pushinteger(L, ZSDK_BLEND_ADDITIVE); lua_setfield(L, -2, "BLEND_ADDITIVE");
+    lua_pushinteger(L, ZSDK_WRAP_CLAMP_TO_EDGE);   lua_setfield(L, -2, "WRAP_CLAMP_TO_EDGE");
+    lua_pushinteger(L, ZSDK_WRAP_REPEAT);          lua_setfield(L, -2, "WRAP_REPEAT");
+    lua_pushinteger(L, ZSDK_WRAP_MIRRORED_REPEAT); lua_setfield(L, -2, "WRAP_MIRRORED_REPEAT");
+    lua_pushinteger(L, ZSDK_PAL4_RGB8);            lua_setfield(L, -2, "PAL4_RGB8");
+    lua_pushinteger(L, ZSDK_PAL4_RGBA8);           lua_setfield(L, -2, "PAL4_RGBA8");
+    lua_pushinteger(L, ZSDK_PAL4_RGB565);          lua_setfield(L, -2, "PAL4_RGB565");
+    lua_pushinteger(L, ZSDK_PAL4_RGBA4);           lua_setfield(L, -2, "PAL4_RGBA4");
+    lua_pushinteger(L, ZSDK_PAL4_RGB5_A1);         lua_setfield(L, -2, "PAL4_RGB5_A1");
+    lua_pushinteger(L, ZSDK_PAL8_RGB8);            lua_setfield(L, -2, "PAL8_RGB8");
+    lua_pushinteger(L, ZSDK_PAL8_RGBA8);           lua_setfield(L, -2, "PAL8_RGBA8");
+    lua_pushinteger(L, ZSDK_PAL8_RGB565);          lua_setfield(L, -2, "PAL8_RGB565");
+    lua_pushinteger(L, ZSDK_PAL8_RGBA4);           lua_setfield(L, -2, "PAL8_RGBA4");
+    lua_pushinteger(L, ZSDK_PAL8_RGB5_A1);         lua_setfield(L, -2, "PAL8_RGB5_A1");
     return 1;
 }

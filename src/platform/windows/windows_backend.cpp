@@ -837,6 +837,9 @@ Result GLContext::SetSwapInterval(int32_t interval) {
 Result GLContext::SetSurfaceScale(const Rect&, const Rect&, bool) { return Result::NotSupported; }
 Result GLContext::EnableSurfaceScale(bool) { return Result::NotSupported; }
 Result GLContext::SetSurfaceRotate(bool, bool, bool, bool) { return Result::NotSupported; }
+Result GLContext::SetSurfaceTransparency(bool, uint8_t) { return Result::NotSupported; }
+Result GLContext::SetSurfaceColorKey(bool, uint8_t, uint8_t, uint8_t) { return Result::NotSupported; }
+Result GLContext::SetSurfaceOverlay(bool) { return Result::NotSupported; }
 Result GLContext::GetPowerLevel(int32_t& outPowerLevel) const { outPowerLevel = 0; return Result::Ok; }
 Result GLContext::SetRenderResolution(int32_t renderWidth, int32_t renderHeight) {
     if (!m_impl || !m_impl->valid) {

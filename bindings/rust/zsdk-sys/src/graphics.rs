@@ -49,10 +49,27 @@ pub type zsdk_tex_filter_t = ZsdkTexFilter;
 #[repr(u32)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum ZsdkTexWrap {
-    ClampToEdge = 0,
-    Repeat      = 1,
+    ClampToEdge    = 0,
+    Repeat         = 1,
+    MirroredRepeat = 2,
 }
 pub type zsdk_tex_wrap_t = ZsdkTexWrap;
+
+#[repr(u32)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum ZsdkPalettedFormat {
+    Pal4Rgb8   = 0,
+    Pal4Rgba8  = 1,
+    Pal4Rgb565 = 2,
+    Pal4Rgba4  = 3,
+    Pal4Rgb5A1 = 4,
+    Pal8Rgb8   = 5,
+    Pal8Rgba8  = 6,
+    Pal8Rgb565 = 7,
+    Pal8Rgba4  = 8,
+    Pal8Rgb5A1 = 9,
+}
+pub type zsdk_paletted_format_t = ZsdkPalettedFormat;
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug)]
@@ -75,6 +92,9 @@ extern "C" {
     pub fn zsdk_gl_swap_buffers(ctx: *mut zsdk_gl_context_t) -> zsdk_result_t;
     pub fn zsdk_gl_has_extension(ctx: *const zsdk_gl_context_t, name: *const c_char) -> c_int;
     pub fn zsdk_gl_set_swap_interval(ctx: *mut zsdk_gl_context_t, interval: i32) -> zsdk_result_t;
+    pub fn zsdk_gl_set_surface_transparency(ctx: *mut zsdk_gl_context_t, enable: c_int, alpha: u8) -> zsdk_result_t;
+    pub fn zsdk_gl_set_surface_color_key(ctx: *mut zsdk_gl_context_t, enable: c_int, r: u8, g: u8, b: u8) -> zsdk_result_t;
+    pub fn zsdk_gl_set_surface_overlay(ctx: *mut zsdk_gl_context_t, enable: c_int) -> zsdk_result_t;
     pub fn zsdk_gl_get_width(ctx: *const zsdk_gl_context_t) -> i32;
     pub fn zsdk_gl_get_height(ctx: *const zsdk_gl_context_t) -> i32;
 
@@ -82,6 +102,7 @@ extern "C" {
     pub fn zsdk_texture_destroy(tex: *mut zsdk_texture_t);
     pub fn zsdk_texture_init_2d(tex: *mut zsdk_texture_t, width: u16, height: u16, fmt: zsdk_tex_format_t, pixels: *const c_void, filter: zsdk_tex_filter_t) -> zsdk_result_t;
     pub fn zsdk_texture_create_from_atitc(tex: *mut zsdk_texture_t, file_bytes: *const c_void, file_size_bytes: u32, filter: zsdk_tex_filter_t) -> zsdk_result_t;
+    pub fn zsdk_texture_create_from_paletted(tex: *mut zsdk_texture_t, width: u16, height: u16, fmt: zsdk_paletted_format_t, image_size_bytes: u32, data: *const c_void, filter: zsdk_tex_filter_t) -> zsdk_result_t;
     pub fn zsdk_texture_update_sub_image(tex: *mut zsdk_texture_t, x: u16, y: u16, width: u16, height: u16, pixels: *const c_void) -> zsdk_result_t;
     pub fn zsdk_texture_set_wrap(tex: *mut zsdk_texture_t, wrap_s: zsdk_tex_wrap_t, wrap_t: zsdk_tex_wrap_t) -> zsdk_result_t;
     pub fn zsdk_texture_bind(tex: *const zsdk_texture_t, unit: u8);
@@ -125,6 +146,7 @@ extern "C" {
     pub fn zsdk_render_draw_rect_2d(x: f32, y: f32, width: f32, height: f32, r: u8, g: u8, b: u8, a: u8);
     pub fn zsdk_render_draw_text_2d(x: f32, y: f32, scale: f32, text: *const c_char, r: u8, g: u8, b: u8, a: u8);
     pub fn zsdk_render_draw_textured_quad_2d(tex: *const zsdk_texture_t, x: f32, y: f32, width: f32, height: f32, u0: f32, v0: f32, u1: f32, v1: f32, r: u8, g: u8, b: u8, a: u8);
+    pub fn zsdk_render_draw_texture_oes(tex: *const zsdk_texture_t, src_x: i32, src_y: i32, src_w: i32, src_h: i32, dst_x: f32, dst_y: f32, dst_z: f32, dst_w: f32, dst_h: f32);
     pub fn zsdk_render_set_fog(enabled: c_int);
     pub fn zsdk_render_configure_fog(mode: u8, r: u8, g: u8, b: u8, a: u8, start_z: f32, end_z: f32, density: f32);
     pub fn zsdk_render_set_lighting(enabled: c_int);
