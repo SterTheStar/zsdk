@@ -336,3 +336,30 @@ Com `ZSDK_ENABLE_DEBUG_OVERLAY` em 0 o overlay inteiro compila para funções in
 - [07 Filesystem e savegame](./07_filesystem_e_savegame.md): o `Vfs` usado pelo `FileLogSink` e o filesystem compartilhado com os saves.
 - [10 Arquitetura e portabilidade](./10_arquitetura_e_portabilidade.md): o orçamento de 32 MB no desenho geral da SDK.
 - [memory_tracker.hpp](../include/zsdk/debug/memory_tracker.hpp), [logger.hpp](../include/zsdk/debug/logger.hpp) e [debug_overlay.hpp](../include/zsdk/debug/debug_overlay.hpp): os headers completos.
+
+### Cobertura do heap sem consultar o sistema
+
+`ZSDK_TRACK_APP_HEAP` vem desligado por padrão no CMake. Para diagnóstico,
+ative com `-DZSDK_TRACK_APP_HEAP=ON`. Os helpers de app integram automaticamente
+o heap de C (`malloc/calloc/realloc/free` nos fontes C do app), C++
+(`new/delete`), Rust (alocador global via feature `zsdk/tracked-heap`) e Lua
+(alocador da VM). Em um diretório de build onde a opção já foi ativada, passe
+`-DZSDK_TRACK_APP_HEAP=OFF` para desligá-la. O rastreamento explícito do SDK
+continua disponível.
+
+Ativar a opção pode aumentar o uso de RAM (cabeçalho e alinhamento por bloco)
+e de CPU (contabilização ao alocar, redimensionar e liberar). O impacto pode
+ser maior no Zeebo, especialmente em jogos que fazem muitas alocações pequenas
+ou alocam a cada frame. O overlay indica os bytes solicitados, sem incluir
+esse custo extra de RAM.
+
+Fora dos helpers, use `zsdk_memory_*` em C,
+`zsdk_enable_tracked_cpp_heap(meu_app)` em CMake, a feature
+`tracked-heap` da dependência Rust ou
+`lua_newstate(zsdk_lua_allocator, NULL)` em hosts Lua externos. Não misture
+ponteiros de alocadores diferentes.
+
+O painel mostra bytes solicitados e ainda em uso. Pilha, dados estáticos,
+overhead do heap e alocações de bibliotecas ou drivers que não passam pelo
+tracker ficam fora. No Windows, as novas alocações rastreadas entram no
+limite configurado.
