@@ -48,8 +48,20 @@ void UnlockSnapshot() { g_lock.store(0, std::memory_order_release); }
 #elif defined(__GNUC__) || defined(__clang__)
 uint32_t g_lock = 0;
 
-void LockSnapshot() { while (__sync_lock_test_and_set(&g_lock, 1u)) {} }
-void UnlockSnapshot() { __sync_lock_release(&g_lock); }
+// __sync lock builtins only expand inline when the target guarantees
+// LDREX/STREX (ARMv6K); under a generic -march=armv6/v5 build they become
+// libatomic libcalls, which this toolchain does not provide. The Zeebo CPU
+// is an ARM1136 (ARMv6K), so compile just the lock helpers for that arch.
+#if defined(__arm__) && defined(__GNUC__) && !defined(__clang__)
+    #define ZSDK_LOCK_TARGET __attribute__((target("arch=armv6k")))
+#else
+    #define ZSDK_LOCK_TARGET
+#endif
+
+ZSDK_LOCK_TARGET void LockSnapshot() { while (__sync_lock_test_and_set(&g_lock, 1u)) {} }
+ZSDK_LOCK_TARGET void UnlockSnapshot() { __sync_lock_release(&g_lock); }
+
+#undef ZSDK_LOCK_TARGET
 #else
 std::atomic<uint32_t> g_lock{0};
 
