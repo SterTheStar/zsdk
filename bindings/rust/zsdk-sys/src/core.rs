@@ -22,6 +22,12 @@ pub struct zsdk_battery_status_t {
 extern "C" {
     pub fn zsdk_clock_uptime_ms() -> u32;
     pub fn zsdk_clock_wall_ms() -> u32;
+    pub fn zsdk_memory_alloc(size: usize) -> *mut c_void;
+    pub fn zsdk_memory_alloc_aligned(size: usize, alignment: usize) -> *mut c_void;
+    pub fn zsdk_memory_calloc(count: usize, size: usize) -> *mut c_void;
+    pub fn zsdk_memory_realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
+    pub fn zsdk_memory_free(ptr: *mut c_void);
+    pub fn zsdk_lua_allocator(userdata: *mut c_void, ptr: *mut c_void, old_size: usize, new_size: usize) -> *mut c_void;
     pub fn zsdk_memory_ram_used() -> u32;
     pub fn zsdk_memory_vram_used() -> u32;
     pub fn zsdk_memory_budget() -> u32;

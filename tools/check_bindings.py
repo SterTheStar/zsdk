@@ -282,6 +282,10 @@ def main() -> int:
         for p in sorted((ROOT / "bindings" / "lua" / "src").glob("*.c"))
     )
     c_only_fns = {"zsdk_log", "zsdk_log_v", "zsdk_http_get", "zsdk_http_post", "zsdk_net_resolve_host"}
+    # Raw pointers and the state-creation callback belong to the native host, not Lua scripts.
+    raw_heap_fns = {"zsdk_memory_alloc", "zsdk_memory_alloc_aligned", "zsdk_memory_calloc",
+                    "zsdk_memory_realloc", "zsdk_memory_free", "zsdk_lua_allocator"}
+    c_only_fns |= raw_heap_fns
     missing_in_lua = [
         fn for fn in declared_fns
         if fn not in c_only_fns and not re.search(rf"\b{re.escape(fn)}\s*\(", lua_text)
@@ -307,7 +311,8 @@ def main() -> int:
         p.read_text(encoding="utf-8")
         for p in sorted((ROOT / "bindings" / "rust" / "zsdk" / "src").glob("*.rs"))
     )
-    rust_safe_excluded = {"zsdk_log", "zsdk_log_v"}
+    rust_safe_excluded = {"zsdk_log", "zsdk_log_v", "zsdk_memory_alloc",
+                          "zsdk_memory_calloc", "zsdk_lua_allocator"}
     missing_in_rust_safe = [
         fn for fn in declared_fns
         if fn not in rust_safe_excluded and not re.search(rf"\b{re.escape(fn)}\s*\(", rust_safe_text)

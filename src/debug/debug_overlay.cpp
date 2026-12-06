@@ -299,8 +299,8 @@ void DebugOverlay::Render(int32_t viewportWidth, int32_t viewportHeight) {
     const float panelW = (maxW > 320.0f) ? 320.0f : maxW;
     const uint32_t maxVisualLines = (viewportHeight < 300) ? 4u : 6u;
     const float lineStep = 10.0f;
-    const float logsStartY = panelY + 72.0f;
-    const float panelH = 72.0f + static_cast<float>(maxVisualLines) * lineStep + 5.0f;
+    const float logsStartY = panelY + 82.0f;
+    const float panelH = 82.0f + static_cast<float>(maxVisualLines) * lineStep + 5.0f;
 
     /* Clean flat dark backdrop */
     DrawSolidRect(panelX, panelY, panelW, panelH, 8, 10, 14, 196);
@@ -335,9 +335,8 @@ void DebugOverlay::Render(int32_t viewportWidth, int32_t viewportHeight) {
     }
 
     /* Memory section */
-    ZSDK_SNPRINTF(line, sizeof(line), "MEM %uK/%uM (%u.%u%%) PK:%uK",
-                  totalUsed / 1024u, budgetMb, usedPct10 / 10u, usedPct10 % 10u,
-                  mem.peakRamBytes / 1024u);
+    ZSDK_SNPRINTF(line, sizeof(line), "TRK %uK/%uM (%u.%u%%)",
+                  totalUsed / 1024u, budgetMb, usedPct10 / 10u, usedPct10 % 10u);
     DrawTextLine(panelX + pad, panelY + 35.0f, 1.0f, line, 232, 236, 242, 255);
 
     const float barX = panelX + pad;
@@ -383,19 +382,25 @@ void DebugOverlay::Render(int32_t viewportWidth, int32_t viewportHeight) {
         }
     }
 
+    ZSDK_SNPRINTF(line, sizeof(line), "RAM:%uK PK:%uK LUA:%uK",
+                  mem.totalRamBytes / 1024u, mem.peakRamBytes / 1024u,
+                  mem.subsystems[static_cast<size_t>(MemorySubsystem::Lua)].currentBytes / 1024u);
+    DrawTextLine(panelX + pad, panelY + 54.0f, 1.0f, line, 232, 236, 242, 255);
+
     float legX = panelX + pad;
-    const float legY = panelY + 54.0f;
-    for (int s = 0; s < 5; ++s) {
+    const float legY = panelY + 64.0f;
+    for (int s = 0; s < 6; ++s) {
         if (s == 0) {
             ZSDK_SNPRINTF(line, sizeof(line), "VRAM:%uK", segs[s].bytes / 1024u);
         } else {
             ZSDK_SNPRINTF(line, sizeof(line), "%c:%uK", segs[s].tag, segs[s].bytes / 1024u);
         }
-        DrawTextLine(legX, legY, 1.0f, line, segs[s].r, segs[s].g, segs[s].b, 255);
         uint32_t len = 0u;
         while (line[len] != '\0') {
             ++len;
         }
+        if (legX + static_cast<float>(len) * 8.0f > panelX + panelW - pad) break;
+        DrawTextLine(legX, legY, 1.0f, line, segs[s].r, segs[s].g, segs[s].b, 255);
         legX += static_cast<float>(len) * 8.0f + ((s == 0) ? 10.0f : 6.0f);
     }
 

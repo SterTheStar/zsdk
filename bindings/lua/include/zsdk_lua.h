@@ -8,7 +8,7 @@
 #ifndef ZSDK_LUA_H
 #define ZSDK_LUA_H
 
-#include "zsdk/c/zsdk_c_types.h"
+#include "zsdk/c/zsdk_c_core.h"
 
 ZSDK_C_EXTERN_BEGIN
 #include <lua.h>

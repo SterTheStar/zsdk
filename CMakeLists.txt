@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(ZSDK_ENABLE_DEBUG_OVERLAY "Enable in-game OpenGL ES Debug & RAM/VRAM Overlay" ON)
+option(ZSDK_TRACK_APP_HEAP "Track heap allocations in ZSDK apps" OFF)
 option(ZSDK_ENABLE_LOGGING "Enable ZSDK_LOG_INFO and ZSDK_LOG_WARN logging" ON)
 option(ZSDK_BUILD_ZEEBO "Build for Zeebo / Qualcomm BREW 4.0.2" ON)
 option(ZSDK_ENABLE_LUA_VM "Embed the Lua 5.4 scripting VM (zsdk::script::LuaVM)" ON)
@@ -37,6 +38,7 @@ set(ZSDK_SOURCES
     src/audio/pcm_mixer.cpp
     src/c/zsdk_c_log.cpp
     src/c/zsdk_c_core.cpp
+    src/c/zsdk_c_memory.cpp
     src/c/zsdk_c_input.cpp
     src/c/zsdk_c_audio.cpp
     src/c/zsdk_c_graphics.cpp
@@ -107,6 +109,8 @@ if(ZSDK_ENABLE_LUA_VM)
 endif()
 
 add_library(zsdk STATIC ${ZSDK_SOURCES})
+target_compile_definitions(zsdk PUBLIC ZSDK_TRACK_APP_HEAP=$<BOOL:${ZSDK_TRACK_APP_HEAP}>)
+
 if(WIN32 AND NOT ZSDK_BUILD_ZEEBO)
     # Wii Remote (windows_wiimote.cpp): HID e SetupAPI.
     target_link_libraries(zsdk PUBLIC hid setupapi)
@@ -198,6 +202,16 @@ if(ZSDK_ENABLE_TESTS)
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_bindings.py"
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
+    endif()
+
+    if(NOT ZSDK_BUILD_ZEEBO AND ZSDK_ENABLE_DEBUG_OVERLAY)
+        add_executable(zsdk_memory_test tests/memory_tracker_test.cpp)
+        target_link_libraries(zsdk_memory_test PRIVATE zsdk opengl32 user32 gdi32 winmm)
+        if(ZSDK_ENABLE_LUA_VM)
+            target_compile_definitions(zsdk_memory_test PRIVATE ZSDK_ENABLE_LUA_VM=1)
+        endif()
+        zsdk_enable_tracked_cpp_heap(zsdk_memory_test)
+        add_test(NAME zsdk_memory_tracker COMMAND zsdk_memory_test)
     endif()
 
     add_library(zsdk_c_abi_compile_test OBJECT tests/c_abi_smoke_test.c)

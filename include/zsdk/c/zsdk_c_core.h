@@ -30,6 +30,16 @@ ZSDK_C_API uint32_t zsdk_clock_uptime_ms(void);
 /** @brief Wall-clock milliseconds (Clock::GetWallTimeMs). */
 ZSDK_C_API uint32_t zsdk_clock_wall_ms(void);
 
+/** Tracked heap. Use only these functions to resize/free their returned blocks. */
+ZSDK_C_API void* zsdk_memory_alloc(size_t size);
+ZSDK_C_API void* zsdk_memory_alloc_aligned(size_t size, size_t alignment);
+ZSDK_C_API void* zsdk_memory_calloc(size_t count, size_t size);
+ZSDK_C_API void* zsdk_memory_realloc(void* ptr, size_t size);
+ZSDK_C_API void zsdk_memory_free(void* ptr);
+
+/** Tracked lua_Alloc-compatible callback for embedders using lua_newstate. */
+ZSDK_C_API void* zsdk_lua_allocator(void* userdata, void* ptr, size_t old_size, size_t new_size);
+
 /** @brief Current tracked RAM usage in bytes. */
 ZSDK_C_API uint32_t zsdk_memory_ram_used(void);
 

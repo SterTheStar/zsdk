@@ -65,7 +65,11 @@ public:
             }
         }
 
+#if ZSDK_TRACK_APP_HEAP
+        m_L = lua_newstate(zsdk_lua_allocator, nullptr);
+#else
         m_L = luaL_newstate();
+#endif
         if (!m_L) {
             zsdk::fs::FileSystem::FreeBuffer(scriptBuf);
             return zsdk::Result::OutOfMemory;
