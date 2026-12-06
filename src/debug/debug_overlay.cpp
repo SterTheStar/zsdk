@@ -382,26 +382,12 @@ void DebugOverlay::Render(int32_t viewportWidth, int32_t viewportHeight) {
         }
     }
 
-    /* APP = heap tracked for the app itself (User, plus Lua on Lua apps), so
-     * the number is meaningful for C, C++, Rust and Lua alike. When the Lua
-     * subsystem is in use, also break out its share as a secondary detail. */
+    /* APP = heap tracked for the app itself (User + Lua), meaningful for all
+     * app languages without double-counting the Lua share. */
     const uint32_t luaBytes = mem.subsystems[static_cast<size_t>(MemorySubsystem::Lua)].currentBytes;
     const uint32_t appBytes = mem.subsystems[static_cast<size_t>(MemorySubsystem::User)].currentBytes + luaBytes;
-    if (luaBytes > 0) {
-        ZSDK_SNPRINTF(line, sizeof(line), "RAM:%uK PK:%uK APP:%uK LUA:%uK",
-                      mem.totalRamBytes / 1024u, mem.peakRamBytes / 1024u, appBytes / 1024u, luaBytes / 1024u);
-        uint32_t len = 0u;
-        while (line[len] != '\0') {
-            ++len;
-        }
-        if (static_cast<float>(len) * 8.0f > innerW) {
-            ZSDK_SNPRINTF(line, sizeof(line), "RAM:%uK PK:%uK APP:%uK",
-                          mem.totalRamBytes / 1024u, mem.peakRamBytes / 1024u, appBytes / 1024u);
-        }
-    } else {
-        ZSDK_SNPRINTF(line, sizeof(line), "RAM:%uK PK:%uK APP:%uK",
-                      mem.totalRamBytes / 1024u, mem.peakRamBytes / 1024u, appBytes / 1024u);
-    }
+    ZSDK_SNPRINTF(line, sizeof(line), "RAM:%uK PK:%uK APP:%uK",
+                  mem.totalRamBytes / 1024u, mem.peakRamBytes / 1024u, appBytes / 1024u);
     DrawTextLine(panelX + pad, panelY + 54.0f, 1.0f, line, 232, 236, 242, 255);
 
     float legX = panelX + pad;
