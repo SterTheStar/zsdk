@@ -72,7 +72,7 @@ ZSDK_LOCK_TARGET void LockSnapshot() {
         "1:\n\tswp r2, r1, [r0]\n\tcmp r2, #0\n\tbne 1b\n"
         : "+r"(ptr), "+r"(val), "=r"(old)
         :
-        : "r2", "memory");
+        : "r2", "cc", "memory");
     (void)old;
 }
 ZSDK_LOCK_TARGET void UnlockSnapshot() { __asm__ volatile("" ::: "memory"); g_lock = 0; }
