@@ -58,8 +58,28 @@ uint32_t g_lock = 0;
     #define ZSDK_LOCK_TARGET
 #endif
 
+// On ARM, avoid LDREX/STREX and the CP15 DMB that __sync_lock_release emits:
+// the Zeebx Dynarmic JIT aborts on both (missing global monitor for the
+// exclusives, unimplemented coprocessor op for the barrier). SWP is a single
+// atomic swap available since ARMv4, and BREW thread switching is
+// cooperative, so a compiler barrier plus a plain store is enough to release.
+#if defined(__arm__) && defined(__GNUC__) && !defined(__clang__)
+ZSDK_LOCK_TARGET void LockSnapshot() {
+    register uint32_t *ptr asm("r0") = &g_lock;
+    register uint32_t val asm("r1") = 1u;
+    uint32_t old;
+    __asm__ volatile(
+        "1:\n\tswp r2, r1, [r0]\n\tcmp r2, #0\n\tbne 1b\n"
+        : "+r"(ptr), "+r"(val), "=r"(old)
+        :
+        : "r2", "memory");
+    (void)old;
+}
+ZSDK_LOCK_TARGET void UnlockSnapshot() { __asm__ volatile("" ::: "memory"); g_lock = 0; }
+#else
 ZSDK_LOCK_TARGET void LockSnapshot() { while (__sync_lock_test_and_set(&g_lock, 1u)) {} }
 ZSDK_LOCK_TARGET void UnlockSnapshot() { __sync_lock_release(&g_lock); }
+#endif
 
 #undef ZSDK_LOCK_TARGET
 #else
